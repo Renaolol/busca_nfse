@@ -263,7 +263,6 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
       where: { id, clienteId },
       data: {
         status: NfeSyncStatus.pausado,
-        proximaExecucao: null,
         ultimaMensagem: 'Controle pausado. O cursor registra somente documentos ja persistidos e rastreados.'
       }
     });
@@ -410,7 +409,9 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
       const status = this.resolveStatus(result.cStat);
       const delayMs = this.resolveDelayMs(result.cStat, isComplete);
       const next = delayMs === null ? null : new Date(Date.now() + delayMs);
-      const message = `SEF/SC ${result.cStat}: ${this.safeStatusDescription(result.cStat)} ${savedInExecution} documento(s) processado(s) nesta execucao.`;
+      const message = this.getClientMode() === 'mock'
+        ? `Modo mock: resposta simulada (cStat ${result.cStat}); nenhuma consulta foi enviada a SEF/SC. ${savedInExecution} documento(s) simulado(s).`
+        : `SEF/SC ${result.cStat}: ${this.safeStatusDescription(result.cStat)} ${savedInExecution} documento(s) processado(s) nesta execucao.`;
       await this.prisma.nfeScSyncControle.updateMany({
         where: { id, status: NfeSyncStatus.processando, proximaExecucao: leaseUntil },
         data: {
@@ -526,6 +527,7 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
   }
 
   private resolveDelayMs(cStat: string, isComplete: boolean): number | null {
+    if (this.getClientMode() === 'mock') return null;
     if (cStat === '110') return 60 * 60 * 1000;
     if (cStat === '657') return 12 * 60 * 60 * 1000;
     if (cStat === '632') return null;

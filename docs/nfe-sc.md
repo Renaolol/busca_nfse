@@ -14,7 +14,7 @@ O requisitante precisa ser contabilista e estar vinculado ao CPF/CNPJ consultado
 
 ## Configuracao segura
 
-- O modo padrao e mock. Use `NFE_SC_CLIENT_MODE=mock` para desenvolvimento/testes; o cliente real so e selecionado fora de `NODE_ENV=test` quando a variavel for exatamente `real`.
+- O modo padrao e mock. Use `NFE_SC_CLIENT_MODE=mock` para desenvolvimento/testes; respostas simuladas informam que nenhuma consulta foi enviada e nao criam a espera oficial de 12 horas. O cliente real so e selecionado fora de `NODE_ENV=test` quando a variavel for exatamente `real`; respostas reais `cStat=117` ou `cStat=118` com lote abaixo de 50 aplicam a espera oficial de 12 horas.
 - A pagina `Buscas NF-e` exibe para administradores o painel `NF-e modelo 55 de produtores rurais — SEF/SC`, com configuracao, cursor, status, acoes de consulta/pausa e ultimos documentos importados. No modo mock, nenhuma consulta e enviada a SEF/SC e nenhum certificado real e usado.
 - Configure pelo endpoint administrativo somente depois de confirmar, fora do NotaSync, que o titular do A1 contabilista tem vinculo com o produtor na SEF/SC. O servico retorna `8002` se a autorizacao nao estiver reconhecida.
 - A configuracao aceita somente estabelecimento ativo com CPF valido e IE rural cadastrada, alem de certificado A1 ativo, nao vencido e vinculado ao cliente ou a uma das propriedades do mesmo CPF. A IE precisa ser unica por produtor. Trocar propriedade ou certificado preserva o cursor; o controle continua associado ao primeiro estabelecimento que o criou. O filtro `indAtor` fica imutavel depois do primeiro NSU para evitar pular documentos.
@@ -31,7 +31,7 @@ Todos os endpoints sao administrativos e respeitam o escopo de `clienteId`.
 - `GET /nfe-sc/controles?clienteId=<uuid>` lista o cursor, estado, certificado selecionado e a confirmacao administrativa.
 - `POST /nfe-sc/controles` configura `{ clienteId, estabelecimentoId, certificadoId, ambiente: "producao", indAtor, autorizacaoContabilistaConfirmada: true }`. A confirmacao e obrigatoria.
 - `POST /nfe-sc/controles/:id/rodar-agora` inicia a busca em segundo plano; `GET /nfe-sc/controles` mostra progresso e proxima tentativa.
-- `POST /nfe-sc/controles/:id/pausar` pausa o controle sem alterar o ultimo NSU confirmado.
+- `POST /nfe-sc/controles/:id/pausar` pausa o controle sem alterar o ultimo NSU confirmado nem apagar uma janela de espera oficial ja definida.
 - `GET /nfe-sc/documentos?clienteId=<uuid>&page=1&pageSize=100` lista NF-e/eventos recebidos desta origem junto com o NSU SEF/SC, ordenados do NSU mais recente ao mais antigo. `pageSize` aceita até 1000 para consultar todo o histórico paginado.
 
 O cursor so avanca depois que o documento e validado pelo parser, persistido pelo fluxo comum da NF-e e o par controle/NSU/documento e gravado. Falha entre essas etapas deixa o NSU atual intacto; a repeticao e idempotente por controle/NSU e a NF-e continua deduplicada por ambiente + chave de acesso. O NSU SEF/SC nao e gravado na coluna de NSU da distribuicao nacional.

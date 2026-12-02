@@ -44,6 +44,25 @@ describe('NfeScService', () => {
     }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('nao aplica a janela oficial a respostas simuladas e preserva a janela real ao pausar', async () => {
+    const service = new NfeScService({} as any, {} as any, {} as any);
+    expect((service as any).resolveDelayMs('117', true)).toBeNull();
+
+    jest.spyOn(service, 'getClientMode').mockReturnValue('real');
+    expect((service as any).resolveDelayMs('117', true)).toBe(12 * 60 * 60 * 1000);
+
+    const prisma = {
+      nfeScSyncControle: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) }
+    } as any;
+    const pauseService = new NfeScService(prisma, {} as any, {} as any);
+    await pauseService.pause('cliente-1', 'control-1');
+    expect(prisma.nfeScSyncControle.updateMany).toHaveBeenCalledWith({
+      where: { id: 'control-1', clienteId: 'cliente-1' },
+      data: expect.objectContaining({ status: NfeSyncStatus.pausado })
+    });
+    expect(prisma.nfeScSyncControle.updateMany.mock.calls[0][0].data).not.toHaveProperty('proximaExecucao');
+  });
+
   it('pagina todo o historico de NSUs e retorna metadados da pagina', async () => {
     const row = { id: 'trace-1', nsu: 27n, schemaDoc: 'nfeProc_v4.00', documento: { id: 'doc-1' } };
     const prisma = {
