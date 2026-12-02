@@ -54,9 +54,9 @@ O cursor so avanca depois que o documento e validado pelo parser, persistido pel
 
 ## Operacao pela interface
 
-1. Cadastre o cliente produtor com CPF e informe a IE no estabelecimento principal, ou abra os detalhes do cliente e adicione cada propriedade usando o mesmo CPF e uma IE distinta.
+1. Cadastre o cliente produtor com CPF e informe a IE no estabelecimento principal. Se ele ja existir sem IE, abra os detalhes do cliente e use `Editar` na linha desse estabelecimento para preencher a IE. Use `Adicionar estabelecimento` para cada outra propriedade, sempre com o mesmo CPF e uma IE distinta.
 2. Em `Buscas NF-e`, abra `NF-e modelo 55 de produtores rurais — SEF/SC`, selecione produtor, propriedade/IE, certificado A1 de contabilista, filtro de ator e confirme que o vinculo foi verificado na SEF/SC.
 3. Salve a configuracao e use `Consultar agora`; o painel mostra o cursor, a ultima atividade, mensagens de retorno, quantidade importada e os NSUs recentes. A consulta roda em segundo plano e pode ser pausada sem perder o cursor.
 4. Os documentos persistidos tambem aparecem nas telas normais de NF-e e podem ser baixados conforme as permissoes e disponibilidade do XML.
 
-A migration `20261201120000_add_rural_nfe_ie_support` adiciona IE ao estabelecimento e aos dados da NF-e. Ela permite varias propriedades por CPF/IE e mantem um indice unico parcial para impedir duplicidade de CNPJ empresarial. O cursor nacional existente tambem e deduplicado por CPF ao ativar a busca quando o produtor possui varias propriedades.
+A migration `20261201120000_add_rural_nfe_ie_support` adiciona IE ao estabelecimento e aos dados da NF-e. A migration `20261202103000_drop_legacy_establishment_cnpj_unique` remove o indice antigo por cliente+CPF/CNPJ que impedia cadastrar varias propriedades para o mesmo produtor. Em conjunto, elas permitem varias propriedades por CPF/IE e mantem um indice unico parcial para impedir duplicidade de CNPJ empresarial. O cursor nacional existente tambem e deduplicado por CPF ao ativar a busca quando o produtor possui varias propriedades.

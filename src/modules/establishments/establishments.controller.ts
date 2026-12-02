@@ -48,6 +48,8 @@ export class EstablishmentsController {
   }
 
   @Patch('estabelecimentos/:id')
+  @ApiOkResponse({ description: 'Estabelecimento atualizado.' })
+  @ApiConflictResponse({ description: 'Ja existe um estabelecimento deste cliente com esse documento e inscricao estadual.' })
   @ApiQuery({ name: 'clienteId', required: true, description: 'Escopo do cliente para acesso ao estabelecimento' })
   @TenantScope({ source: 'query', key: 'clienteId', required: true })
   update(@Param('id') id: string, @Body() dto: UpdateEstablishmentDto, @Query() query: ClienteScopeQueryDto) {

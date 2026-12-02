@@ -83,6 +83,25 @@ describe('EstablishmentsService', () => {
     })).rejects.toThrow(ConflictException);
   });
 
+  it('atualiza a IE da propriedade existente de produtor rural', async () => {
+    prisma.clienteEstabelecimento.findUnique.mockResolvedValue({
+      id: 'propriedade-1',
+      clienteId: 'cliente-1',
+      cnpj: '52998224725'
+    });
+    prisma.clienteEstabelecimento.update.mockResolvedValue({
+      id: 'propriedade-1',
+      inscricaoEstadual: 'SC-251040852'
+    });
+
+    await service.update('propriedade-1', { inscricaoEstadual: ' sc-251040852 ' }, 'cliente-1');
+
+    expect(prisma.clienteEstabelecimento.update).toHaveBeenCalledWith({
+      where: { id: 'propriedade-1' },
+      data: expect.objectContaining({ inscricaoEstadual: 'SC-251040852' })
+    });
+  });
+
   it('busca o endereco e o codigo IBGE por CEP', async () => {
     (cepLookupClient.lookup as jest.Mock).mockResolvedValue({
       cep: '88010000',

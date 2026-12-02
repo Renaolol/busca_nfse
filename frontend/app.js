@@ -1520,6 +1520,13 @@ function onDocumentClick(event) {
       openModal({ kind: 'establishment-form', clientId });
       return;
     }
+    case 'client-establishment-edit': {
+      const clientId = actionNode.getAttribute('data-client-id');
+      const establishmentId = actionNode.getAttribute('data-establishment-id');
+      if (!clientId || !establishmentId) return;
+      openModal({ kind: 'establishment-form', mode: 'edit', clientId, establishmentId });
+      return;
+    }
     case 'establishment-lookup-cep': {
       const form = actionNode.closest('#establishmentForm');
       if (!(form instanceof HTMLFormElement)) return;
@@ -4311,7 +4318,7 @@ function renderClientDetailsPage(clientId) {
             </div>
             <div class="table-wrap" style="margin-top:10px;">
               <table>
-                <thead><tr><th>Razao social</th><th>CPF/CNPJ</th><th>Inscricao estadual</th><th>Municipio / UF</th><th>Status</th></tr></thead>
+                <thead><tr><th>Razao social</th><th>CPF/CNPJ</th><th>Inscricao estadual</th><th>Municipio / UF</th><th>Status</th><th>Acoes</th></tr></thead>
                 <tbody>
                   ${establishments.length
                     ? establishments.map((establishment) => `<tr>
@@ -4320,8 +4327,9 @@ function renderClientDetailsPage(clientId) {
                         <td>${escapeHtml(establishment.inscricaoEstadual || '-')}</td>
                         <td>${escapeHtml(formatMunicipioUfLabel(establishment.municipioNome, establishment.uf))}</td>
                         <td>${statusBadge(establishment.ativo ? 'Ativo' : 'Inativo', establishment.ativo ? 'success' : 'neutral')}</td>
+                        <td><button class="btn secondary" type="button" data-action="client-establishment-edit" data-client-id="${escapeHtml(client.id)}" data-establishment-id="${escapeHtml(establishment.id)}">Editar</button></td>
                       </tr>`).join('')
-                    : '<tr><td colspan="5" class="table-state">Nenhum estabelecimento cadastrado.</td></tr>'}
+                    : '<tr><td colspan="6" class="table-state">Nenhum estabelecimento cadastrado.</td></tr>'}
                 </tbody>
               </table>
             </div>
@@ -14189,6 +14197,11 @@ function renderClientFormModal() {
 function renderEstablishmentFormModal() {
   const client = findClientById(state.modal.clientId);
   if (!client) return '';
+  const isEdit = state.modal.mode === 'edit';
+  const establishment = isEdit
+    ? (state.establishmentsByClient?.[client.id] || []).find((item) => item.id === state.modal.establishmentId)
+    : null;
+  if (isEdit && !establishment) return '';
   const clientIdentifier = normalizeDigits(client.cnpj || '');
   const clientHasCnpj = clientIdentifier.length === 14;
   const clientIsCpf = clientIdentifier.length === 11;
@@ -14197,33 +14210,36 @@ function renderEstablishmentFormModal() {
     <div class="overlay" data-action="overlay-close">
       <div class="modal" role="dialog" aria-modal="true">
         <div class="modal-header">
-          <h3 class="modal-title">Adicionar estabelecimento</h3>
-          <p class="modal-subtitle">${clientHasCnpj ? `Vinculado a ${escapeHtml(client.razaoSocial)}. Informe os dados do CNPJ da filial.` : `Vinculado a ${escapeHtml(client.razaoSocial)} com CPF. Cadastre cada propriedade rural com o mesmo CPF e uma inscricao estadual distinta.`}</p>
+          <h3 class="modal-title">${isEdit ? 'Editar estabelecimento' : 'Adicionar estabelecimento'}</h3>
+          <p class="modal-subtitle">${isEdit ? `Atualize os dados desta propriedade de ${escapeHtml(client.razaoSocial)}.` : clientHasCnpj ? `Vinculado a ${escapeHtml(client.razaoSocial)}. Informe os dados do CNPJ da filial.` : `Vinculado a ${escapeHtml(client.razaoSocial)} com CPF. Cadastre cada propriedade rural com o mesmo CPF e uma inscricao estadual distinta.`}</p>
         </div>
         <form id="establishmentForm">
           <input type="hidden" name="clienteId" value="${escapeHtml(client.id)}" />
+          <input type="hidden" name="establishmentId" value="${escapeHtml(establishment?.id || '')}" />
+          <input type="hidden" name="mode" value="${isEdit ? 'edit' : 'create'}" />
           <div class="modal-body">
             <div class="form-grid two">
-              <label class="field">Razao social<input name="razaoSocial" required value="${escapeHtml(client.razaoSocial || '')}" /></label>
-              <label class="field">${clientIsCpf ? 'CPF do produtor' : 'CNPJ'}<input name="cnpj" required inputmode="numeric" maxlength="18" value="${escapeHtml(clientHasCnpj ? formatCnpj(clientIdentifier) : clientIsCpf ? clientIdentifier : '')}" ${clientIsCpf ? 'readonly' : ''} /></label>
-              <label class="field">Inscricao estadual${clientIsCpf ? ' (obrigatoria)' : ''}<input name="inscricaoEstadual" maxlength="50" ${clientIsCpf ? 'required' : ''} /></label>
-              <label class="field">Inscricao municipal<input name="inscricaoMunicipal" /></label>
-              <label class="field">UF<input name="uf" maxlength="2" value="${escapeHtml(client.uf || '')}" /></label>
-              <label class="field">Municipio<input name="municipioNome" value="${escapeHtml(client.municipio || '')}" /></label>
-              <label class="field">Codigo IBGE do municipio<input name="municipioCodigoIbge" inputmode="numeric" maxlength="7" /></label>
-              <label class="field">Logradouro<input name="logradouro" value="${escapeHtml(client.logradouro || '')}" /></label>
-              <label class="field">Bairro<input name="bairro" value="${escapeHtml(client.bairro || '')}" /></label>
+              <label class="field">Razao social<input name="razaoSocial" required value="${escapeHtml(establishment?.razaoSocial || client.razaoSocial || '')}" /></label>
+              <label class="field">${clientIsCpf ? 'CPF do produtor' : 'CNPJ'}<input name="cnpj" required inputmode="numeric" maxlength="18" value="${escapeHtml(establishment?.cnpj ? (clientIsCpf ? formatCpfCnpj(establishment.cnpj) : formatCnpj(establishment.cnpj)) : clientHasCnpj ? formatCnpj(clientIdentifier) : clientIsCpf ? clientIdentifier : '')}" ${clientIsCpf || isEdit ? 'readonly' : ''} /></label>
+              <label class="field">Inscricao estadual${clientIsCpf ? ' (obrigatoria)' : ''}<input name="inscricaoEstadual" maxlength="50" value="${escapeHtml(establishment?.inscricaoEstadual || '')}" ${clientIsCpf ? 'required' : ''} /></label>
+              <label class="field">Inscricao municipal<input name="inscricaoMunicipal" value="${escapeHtml(establishment?.inscricaoMunicipal || '')}" /></label>
+              <label class="field">UF<input name="uf" maxlength="2" value="${escapeHtml(establishment?.uf || client.uf || '')}" /></label>
+              <label class="field">Municipio<input name="municipioNome" value="${escapeHtml(establishment?.municipioNome || client.municipio || '')}" /></label>
+              <label class="field">Codigo IBGE do municipio<input name="municipioCodigoIbge" inputmode="numeric" maxlength="7" value="${escapeHtml(establishment?.municipioCodigoIbge || '')}" /></label>
+              <label class="field">Logradouro<input name="logradouro" value="${escapeHtml(establishment?.logradouro || client.logradouro || '')}" /></label>
+              <label class="field">Bairro<input name="bairro" value="${escapeHtml(establishment?.bairro || client.bairro || '')}" /></label>
               <label class="field">CEP
                 <div class="establishment-cep-control">
-                  <input name="cep" inputmode="numeric" maxlength="9" value="${escapeHtml(client.cep || '')}" />
+                  <input name="cep" inputmode="numeric" maxlength="9" value="${escapeHtml(establishment?.cep || client.cep || '')}" />
                   <button class="btn secondary" type="button" data-action="establishment-lookup-cep">Buscar</button>
                 </div>
               </label>
+              ${isEdit ? `<label class="field-inline" style="grid-column:span 2"><input name="ativo" type="checkbox" ${establishment.ativo ? 'checked' : ''} /><span>Estabelecimento ativo</span></label>` : ''}
             </div>
           </div>
           <div class="modal-footer">
             <button class="btn secondary" type="button" data-action="close-modal">Cancelar</button>
-            <button class="btn primary" type="submit">Cadastrar estabelecimento</button>
+            <button class="btn primary" type="submit">${isEdit ? 'Salvar alteracoes' : 'Cadastrar estabelecimento'}</button>
           </div>
         </form>
       </div>
@@ -17600,6 +17616,9 @@ async function submitClientForm(form) {
 async function submitEstablishmentForm(form) {
   const formData = new FormData(form);
   const clientId = String(formData.get('clienteId') || '').trim();
+  const mode = String(formData.get('mode') || 'create');
+  const establishmentId = String(formData.get('establishmentId') || '').trim();
+  const isEdit = mode === 'edit' && Boolean(establishmentId);
   const client = findClientById(clientId);
   const clientIdentifier = normalizeDigits(client?.cnpj || '');
   const clientIsCpf = clientIdentifier.length === 11;
@@ -17622,7 +17641,7 @@ async function submitEstablishmentForm(form) {
 
   const currentEstablishments = Array.isArray(state.establishmentsByClient?.[clientId]) ? state.establishmentsByClient[clientId] : [];
   if (currentEstablishments.some((item) =>
-    normalizeDigits(item.cnpj || '') === cnpj && (!clientIsCpf || String(item.inscricaoEstadual || '').trim().toUpperCase() === inscricaoEstadual)
+    item.id !== establishmentId && normalizeDigits(item.cnpj || '') === cnpj && (!clientIsCpf || String(item.inscricaoEstadual || '').trim().toUpperCase() === inscricaoEstadual)
   )) {
     pushToast(clientIsCpf ? 'Ja existe uma propriedade deste produtor com essa inscricao estadual.' : 'Ja existe um estabelecimento deste cliente com esse CNPJ.', 'error');
     return;
@@ -17630,7 +17649,6 @@ async function submitEstablishmentForm(form) {
 
   const optionalText = (name) => String(formData.get(name) || '').trim() || undefined;
   const payload = {
-    cnpj,
     razaoSocial,
     inscricaoEstadual: inscricaoEstadual || undefined,
     inscricaoMunicipal: optionalText('inscricaoMunicipal'),
@@ -17640,23 +17658,32 @@ async function submitEstablishmentForm(form) {
     logradouro: optionalText('logradouro'),
     bairro: optionalText('bairro'),
     cep: normalizeDigits(String(formData.get('cep') || '')) || undefined,
-    ativo: true
+    ativo: isEdit ? formData.has('ativo') : true
   };
 
   try {
     let establishment;
     if (state.dataSource === 'api') {
-      establishment = await apiRequest(`/clientes/${encodeURIComponent(clientId)}/estabelecimentos`, {
-        method: 'POST',
-        body: payload
-      });
+      establishment = isEdit
+        ? await apiRequest(`/estabelecimentos/${encodeURIComponent(establishmentId)}?clienteId=${encodeURIComponent(clientId)}`, {
+            method: 'PATCH',
+            body: payload
+          })
+        : await apiRequest(`/clientes/${encodeURIComponent(clientId)}/estabelecimentos`, {
+            method: 'POST',
+            body: { ...payload, cnpj }
+          });
     } else {
-      establishment = { ...payload, id: createBrowserId(), clienteId: clientId, createdAt: new Date().toISOString() };
+      establishment = isEdit
+        ? { ...currentEstablishments.find((item) => item.id === establishmentId), ...payload }
+        : { ...payload, cnpj, id: createBrowserId(), clienteId: clientId, createdAt: new Date().toISOString() };
     }
 
     state.establishmentsByClient = {
       ...state.establishmentsByClient,
-      [clientId]: [...currentEstablishments, establishment]
+      [clientId]: isEdit
+        ? currentEstablishments.map((item) => item.id === establishmentId ? establishment : item)
+        : [...currentEstablishments, establishment]
     };
     closeModal();
     if (state.dataSource === 'api') {
@@ -17664,9 +17691,9 @@ async function submitEstablishmentForm(form) {
     } else {
       render();
     }
-    pushToast('Estabelecimento cadastrado com sucesso.', 'success');
+    pushToast(isEdit ? 'Estabelecimento atualizado com sucesso.' : 'Estabelecimento cadastrado com sucesso.', 'success');
   } catch (error) {
-    pushToast(`Falha ao cadastrar estabelecimento: ${toErrorMessage(error)}`, 'error');
+    pushToast(`Falha ao ${isEdit ? 'atualizar' : 'cadastrar'} estabelecimento: ${toErrorMessage(error)}`, 'error');
   }
 }
 

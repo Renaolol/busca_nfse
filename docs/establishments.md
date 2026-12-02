@@ -7,4 +7,6 @@ O formulário `Clientes > Estabelecimentos > Adicionar estabelecimento` aceita o
 - `GET /clientes/:clienteId/estabelecimentos` lista estabelecimentos do cliente.
 - `PATCH /estabelecimentos/:id?clienteId=<uuid>` atualiza o estabelecimento dentro do escopo do cliente.
 
-Para cliente produtor cadastrado por CPF, cada propriedade usa o mesmo CPF e exige uma inscricao estadual rural distinta. A combinacao CPF + IE duplicada retorna `409 Conflict`. O campo `inscricaoEstadual` aparece no cadastro e nos detalhes; o painel SEF/SC da tela `Buscas NF-e` usa CPF + IE para vincular cada XML a propriedade, mantendo um unico cursor por CPF e ambiente.
+Na tela de detalhes do cliente, use `Editar` na linha do estabelecimento para preencher ou corrigir a IE existente. Use `Adicionar estabelecimento` apenas para cadastrar outra propriedade. Para cliente produtor cadastrado por CPF, cada propriedade usa o mesmo CPF e exige uma inscricao estadual rural distinta. A combinacao CPF + IE duplicada retorna `409 Conflict`.
+
+A migration `20261202103000_drop_legacy_establishment_cnpj_unique` remove o antigo indice unico por cliente+documento, que impedia cadastrar uma segunda propriedade com o mesmo CPF mesmo tendo IE diferente. O campo `inscricaoEstadual` aparece no cadastro e nos detalhes; o painel SEF/SC da tela `Buscas NF-e` usa CPF + IE para vincular cada XML a propriedade, mantendo um unico cursor por CPF e ambiente.
