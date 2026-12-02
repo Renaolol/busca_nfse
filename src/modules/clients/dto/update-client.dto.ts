@@ -19,6 +19,11 @@ export class UpdateClientDto {
   @IsString()
   inscricaoMunicipal?: string;
 
+  @ApiPropertyOptional({ description: 'Inscricao estadual do estabelecimento principal' })
+  @IsOptional()
+  @IsString()
+  inscricaoEstadual?: string;
+
   @ApiPropertyOptional({ description: 'Logradouro do estabelecimento principal' })
   @IsOptional()
   @IsString()

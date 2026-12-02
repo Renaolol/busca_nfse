@@ -46,6 +46,7 @@ const AUTH_STORAGE_KEY = 'gcont:auth:v1';
 const THEME_STORAGE_KEY = 'gcont:theme:v1';
 const RESOLVED_ALERTS_STORAGE_KEY = 'gcont:resolved-alerts:v1';
 const activeNfceScMonitors = new Set();
+const activeNfeScMonitors = new Set();
 const COMPARE_SPED_HISTORY_STORAGE_KEY = 'gcont:compare-sped-history:v1';
 const COMPARE_SPED_HISTORY_LIMIT = 10;
 const SIMPLES_NACIONAL_PAGE_SIZE = 50;
@@ -421,6 +422,9 @@ const state = {
   },
   nfceScControls: [],
   nfceScDocuments: [],
+  nfeScControls: [],
+  nfeScDocuments: [],
+  nfeScClientMode: null,
   nfceScStoredDocuments: [],
   nfceScStoredSearch: {
     hasSearched: false,
@@ -953,6 +957,9 @@ async function hydrateFromApi(options = {}) {
     monofasicoAliquotasConfig,
     nfceScControlsByClient,
     nfceScDocumentsByClient,
+    nfeScControlsByClient,
+    nfeScDocumentsByClient,
+    nfeScStatus,
   ] = await Promise.all([
     fetchJsonByClientId(clientIds, (clientId) => `/clientes/${clientId}/estabelecimentos`, []),
     fetchJsonByClientId(clientIds, (clientId) => `/clientes/${clientId}/certificados`, []),
@@ -977,6 +984,13 @@ async function hydrateFromApi(options = {}) {
     apiRequest('/nfe/xml-reader30/aliquotas-monofasico').catch(() => null),
     fetchJsonByClientId(clientIds, (clientId) => `/nfce-sc/controles?clienteId=${encodeURIComponent(clientId)}`, []),
     fetchJsonByClientId(clientIds, (clientId) => `/nfce-sc/documentos?clienteId=${encodeURIComponent(clientId)}`, []),
+    state.auth.user?.role === 'admin'
+      ? fetchJsonByClientId(clientIds, (clientId) => `/nfe-sc/controles?clienteId=${encodeURIComponent(clientId)}`, [])
+      : Promise.resolve({}),
+    state.auth.user?.role === 'admin'
+      ? fetchJsonByClientId(clientIds, (clientId) => `/nfe-sc/documentos?clienteId=${encodeURIComponent(clientId)}&pageSize=30`, { items: [] })
+      : Promise.resolve({}),
+    state.auth.user?.role === 'admin' ? apiRequest('/nfe-sc/status').catch(() => null) : Promise.resolve(null),
   ]);
 
   const nfseDocsPage = normalizePaginatedResponse(nfseDocs);
@@ -1001,6 +1015,10 @@ async function hydrateFromApi(options = {}) {
   const cteDocuments = buildCteDocumentsFromApi(cteDocsPage.items, clients);
   const nfeSyncControls = buildNfeSyncControlsFromApi(nfeSyncByClient, clients, establishmentsByClient);
   const nfceScControls = Object.values(nfceScControlsByClient || {}).flatMap((rows) => Array.isArray(rows) ? rows : []);
+  const nfeScControls = Object.values(nfeScControlsByClient || {}).flatMap((rows) => Array.isArray(rows) ? rows : []);
+  const nfeScDocuments = Object.entries(nfeScDocumentsByClient || {}).flatMap(([clientId, result]) =>
+    (Array.isArray(result?.items) ? result.items : []).map((row) => ({ ...row, clienteId }))
+  );
   const alerts = [
     ...buildPersistentAlertsFromApi(persistedAlerts),
     ...buildAlertsFromApi(certificates, syncByClient, clients, xmlFiles, auditRows)
@@ -1016,6 +1034,9 @@ async function hydrateFromApi(options = {}) {
   state.cteDocuments = cteDocuments;
   state.nfeSyncControls = nfeSyncControls;
   state.nfceScControls = nfceScControls;
+  state.nfeScControls = nfeScControls;
+  state.nfeScDocuments = nfeScDocuments;
+  state.nfeScClientMode = nfeScStatus?.clientMode || null;
   state.nfeDashboardStats = nfeDashboardStats;
   state.cteDashboardStats = cteDashboardStats;
   state.nfeSchedulerStatus = nfeSchedulerStatus;
@@ -1223,6 +1244,13 @@ function onDocumentClick(event) {
       const controlId = actionNode.getAttribute('data-control-id') || '';
       const clientId = actionNode.getAttribute('data-client-id') || '';
       void executeNfceScControlAction(action, controlId, clientId);
+      return;
+    }
+    case 'nfe-sc-run':
+    case 'nfe-sc-pause': {
+      const controlId = actionNode.getAttribute('data-control-id') || '';
+      const clientId = actionNode.getAttribute('data-client-id') || '';
+      void executeNfeScControlAction(action, controlId, clientId);
       return;
     }
     case 'nfce-sc-download-diagnostic': {
@@ -2784,6 +2812,11 @@ function onDocumentSubmit(event) {
       void submitNfceScConfigureForm(target);
       return;
     }
+    case 'nfeScConfigureForm': {
+      event.preventDefault();
+      void submitNfeScConfigureForm(target);
+      return;
+    }
     case 'xmlsFilterForm': {
       event.preventDefault();
       void applyXmlFilters(target);
@@ -3063,6 +3096,10 @@ function onDocumentChange(event) {
   }
   if (action === 'nfce-sc-client-select' || action === 'nfce-sc-establishment-select') {
     updateNfceScConfigOptions();
+    return;
+  }
+  if (action === 'nfe-sc-client-select' || action === 'nfe-sc-establishment-select') {
+    updateNfeScConfigOptions();
     return;
   }
   const eventsSyncControl = target.getAttribute('data-events-sync-control');
@@ -3552,6 +3589,7 @@ function render() {
     ${renderPageLoadingOverlay()}
   `;
   if (state.route.name === 'buscas-nfce') updateNfceScConfigOptions();
+  if (state.route.name === 'buscas-nfe') updateNfeScConfigOptions();
 
   const modalHtml = renderModal();
   if (state.modal?.kind === 'xml-reader30-nfe-fullscreen') {
@@ -4251,6 +4289,7 @@ function renderClientDetailsPage(clientId) {
               ${detailItem('Nome fantasia', client.nomeFantasia || '-')}
               ${detailItem('CPF/CNPJ', formatCpfCnpj(client.cnpj))}
               ${detailItem('Inscricao municipal', client.inscricaoMunicipal || '-')}
+              ${detailItem('Inscricao estadual', client.inscricaoEstadual || '-')}
               ${detailItem('Endereco', clientAddressLabel)}
               ${detailItem('Municipio', formatMunicipioUfLabel(client.municipio, client.uf))}
               ${detailItem('Estabelecimento', establishmentSummary.detail)}
@@ -4272,16 +4311,17 @@ function renderClientDetailsPage(clientId) {
             </div>
             <div class="table-wrap" style="margin-top:10px;">
               <table>
-                <thead><tr><th>Razao social</th><th>CPF/CNPJ</th><th>Municipio / UF</th><th>Status</th></tr></thead>
+                <thead><tr><th>Razao social</th><th>CPF/CNPJ</th><th>Inscricao estadual</th><th>Municipio / UF</th><th>Status</th></tr></thead>
                 <tbody>
                   ${establishments.length
                     ? establishments.map((establishment) => `<tr>
                         <td>${escapeHtml(establishment.razaoSocial || '-')}</td>
                         <td>${escapeHtml(formatCpfCnpj(establishment.cnpj || ''))}</td>
+                        <td>${escapeHtml(establishment.inscricaoEstadual || '-')}</td>
                         <td>${escapeHtml(formatMunicipioUfLabel(establishment.municipioNome, establishment.uf))}</td>
                         <td>${statusBadge(establishment.ativo ? 'Ativo' : 'Inativo', establishment.ativo ? 'success' : 'neutral')}</td>
                       </tr>`).join('')
-                    : '<tr><td colspan="4" class="table-state">Nenhum estabelecimento cadastrado.</td></tr>'}
+                    : '<tr><td colspan="5" class="table-state">Nenhum estabelecimento cadastrado.</td></tr>'}
                 </tbody>
               </table>
             </div>
@@ -4772,6 +4812,202 @@ function renderCollapsibleCard({ sectionKey, title, subtitle = '', contentHtml, 
       ${isOpen ? `<div class="collapse-body">${contentHtml}</div>` : ''}
     </article>
   `;
+}
+
+function getNfeScRuralProperties(client) {
+  if (!client) return [];
+  const cpf = normalizeDigits(client.cnpj || '');
+  if (cpf.length !== 11) return [];
+  const establishments = Array.isArray(state.establishmentsByClient?.[client.id]) ? state.establishmentsByClient[client.id] : [];
+  return establishments.filter((item) =>
+    item.ativo !== false && normalizeDigits(item.cnpj || '') === cpf && String(item.inscricaoEstadual || '').trim()
+  );
+}
+
+function renderNfeScRuralPanel(eligibleClients) {
+  const ruralClients = (eligibleClients || []).filter((client) => normalizeDigits(client.cnpj || '').length === 11);
+  const clientLabels = Object.fromEntries(ruralClients.map((client) => [client.id, `${client.razaoSocial} — CPF ${formatCpfCnpj(client.cnpj)}`]));
+  const properties = ruralClients.flatMap((client) => getNfeScRuralProperties(client).map((item) => ({ ...item, clienteId: client.id })));
+  const propertyLabels = Object.fromEntries(properties.map((item) => [
+    item.id,
+    `${clientLabels[item.clienteId]} · IE ${item.inscricaoEstadual}`
+  ]));
+  const certificates = (state.certificates || []).filter((item) =>
+    item.ativo && item.tipo === 'A1' && item.arquivoDisponivel !== false && !['Vencido', 'Arquivo ausente'].includes(item.status)
+  );
+  const certificateOptions = [
+    '<option value="">Selecione o certificado A1</option>',
+    ...certificates.map((item) => {
+      const scope = item.clientId ? 'Cliente' : 'Global';
+      const establishment = item.estabelecimentoId || '';
+      return `<option value="${escapeHtml(item.id)}" data-nfesc-client-id="${escapeHtml(item.clientId || '')}" data-nfesc-establishment-id="${escapeHtml(establishment)}">${escapeHtml(`${item.apelido || 'Certificado'} · ${scope}${item.validade ? ` · validade ${formatDate(item.validade)}` : ''}`)}</option>`;
+    })
+  ].join('');
+  const controls = (state.nfeScControls || []).filter((item) => ruralClients.some((client) => client.id === item.clienteId));
+  const controlRows = controls.map((control) => {
+    const isProcessing = control.status === 'processando';
+    const isPaused = control.status === 'pausado';
+    const nextRunAt = control.proximaExecucao ? new Date(control.proximaExecucao) : null;
+    const waitingForWindow = Boolean(nextRunAt && nextRunAt.getTime() > Date.now());
+    const property = control.estabelecimento || {};
+    return `<tr>
+      <td>${escapeHtml(property.razaoSocial || '-')}<span class="row-sub">IE ${escapeHtml(property.inscricaoEstadual || '-')} · CPF ${escapeHtml(formatCpfCnpj(control.cnpjConsulta || property.cnpj || ''))}</span></td>
+      <td>${escapeHtml(control.certificado?.nome || 'A1 configurado')}</td>
+      <td>${escapeHtml(String(control.ultimoNsuConsultado ?? '0'))}</td>
+      <td>${statusBadge(isProcessing ? 'Consultando' : mapNfeSyncStatusLabel(control.status), toneFromNfeSyncStatus(control.status))}<span class="row-sub">${escapeHtml(formatDateTime(control.ultimaExecucao || control.updatedAt))}</span>${waitingForWindow ? `<span class="row-sub">Próxima consulta após ${escapeHtml(formatDateTime(control.proximaExecucao))}</span>` : ''}</td>
+      <td>${escapeHtml(control.ultimaMensagem || 'Aguardando primeira consulta')}<span class="row-sub">${Number(control.totalDocumentosBaixados || 0)} documento(s) importado(s)</span></td>
+      <td><div class="stack-actions" style="justify-content:flex-start"><button class="btn secondary" type="button" data-action="nfe-sc-run" data-control-id="${escapeHtml(control.id)}" data-client-id="${escapeHtml(control.clienteId)}" ${isProcessing || waitingForWindow ? 'disabled' : ''}>${isProcessing ? 'Consultando...' : waitingForWindow ? 'Aguardar janela' : isPaused ? 'Retomar' : 'Consultar agora'}</button><button class="btn ghost" type="button" data-action="nfe-sc-pause" data-control-id="${escapeHtml(control.id)}" data-client-id="${escapeHtml(control.clienteId)}" ${isProcessing || isPaused ? 'disabled' : ''}>Pausar</button></div></td>
+    </tr>`;
+  }).join('');
+  const documents = [...(state.nfeScDocuments || [])]
+    .sort((left, right) => Date.parse(right.createdAt || '') - Date.parse(left.createdAt || ''))
+    .slice(0, 20);
+  const modeLabel = state.nfeScClientMode === 'real' ? 'Cliente SEF/SC real ativo' : state.nfeScClientMode === 'mock' ? 'Modo mock — nenhuma consulta sai do ambiente' : 'Modo de integração indisponível';
+  const documentRows = documents.map((row) => {
+    const doc = row.documento || {};
+    const clientEstablishments = state.establishmentsByClient?.[row.clienteId] || [];
+    const property = clientEstablishments.find((item) => item.id === doc.estabelecimentoId);
+    return `<tr><td>${escapeHtml(String(row.nsu || '-'))}</td><td>${escapeHtml(property?.inscricaoEstadual || '-')}</td><td>${escapeHtml(doc.numeroNfe || '-')}</td><td>${escapeHtml(doc.chaveAcesso || '-')}</td><td>${escapeHtml(doc.dataEmissao ? formatDate(doc.dataEmissao) : '-')}</td><td>${doc.xmlCompletoDisponivel ? statusBadge('XML completo', 'success') : statusBadge('XML pendente', 'warning')}</td></tr>`;
+  }).join('');
+
+  return `
+    <p class="card-subtitle" style="margin:0 0 12px;">${escapeHtml(modeLabel)}. A SEF/SC publica este serviço para produção. Antes de configurar, confirme externamente o vínculo do contabilista com o CPF consultado. O vínculo será revalidado pela SEF/SC nas consultas.</p>
+    <form id="nfeScConfigureForm" class="form-grid">
+      <label class="field">Produtor rural<select name="clienteId" data-action="nfe-sc-client-select" required>${renderOptions(ruralClients.map((client) => client.id), '', clientLabels, ruralClients.length ? 'Selecione o produtor' : 'Nenhum cliente CPF habilitado')}</select></label>
+      <label class="field">Propriedade / IE<select name="estabelecimentoId" data-action="nfe-sc-establishment-select" required>${['<option value="">Selecione a propriedade</option>', ...properties.map((item) => `<option value="${escapeHtml(item.id)}" data-nfesc-client-id="${escapeHtml(item.clienteId)}">${escapeHtml(propertyLabels[item.id])}</option>`)].join('')}</select></label>
+      <label class="field">Certificado A1 do contabilista<select name="certificadoId" required>${certificateOptions}</select></label>
+      <label class="field">Documentos em que o CPF atua<select name="indAtor" required>${renderOptions([1, 2, 3, 9], 3, { 1: 'Emitente', 2: 'Destinatário', 3: 'Emitente ou destinatário', 9: 'Emitente e destinatário' })}</select></label>
+      <input type="hidden" name="ambiente" value="producao" />
+      <label class="field-inline" style="grid-column:span 2"><input name="autorizacaoContabilistaConfirmada" type="checkbox" required /><span>Confirmei na SEF/SC o vínculo do contabilista com este CPF.</span></label>
+      <div class="stack-actions" style="grid-column:span 3;justify-content:flex-start"><button class="btn primary" type="submit" ${properties.length ? '' : 'disabled'}>Salvar configuração</button></div>
+    </form>
+    ${properties.length ? '' : '<p class="table-state">Cadastre o produtor com CPF e inclua pelo menos uma propriedade ativa com inscrição estadual para habilitar a configuração.</p>'}
+    <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>Produtor / propriedade</th><th>Certificado</th><th>Último NSU</th><th>Status</th><th>Atividade</th><th>Ações</th></tr></thead><tbody>${controlRows || '<tr><td colspan="6" class="table-state">Nenhum controle SEF/SC configurado.</td></tr>'}</tbody></table></div>
+    <h4 style="margin:18px 0 8px">Últimos XMLs distribuídos pela SEF/SC</h4>
+    <div class="table-wrap"><table><thead><tr><th>NSU</th><th>IE vinculada</th><th>Número</th><th>Chave de acesso</th><th>Emissão</th><th>XML</th></tr></thead><tbody>${documentRows || '<tr><td colspan="6" class="table-state">Nenhum documento importado por esta origem.</td></tr>'}</tbody></table></div>
+  `;
+}
+
+function updateNfeScConfigOptions() {
+  const form = document.getElementById('nfeScConfigureForm');
+  if (!form) return;
+  const clientId = String(form.elements.clienteId?.value || '');
+  const establishmentSelect = form.elements.estabelecimentoId;
+  const certificateSelect = form.elements.certificadoId;
+  for (const option of establishmentSelect.options) {
+    option.hidden = Boolean(option.value) && option.getAttribute('data-nfesc-client-id') !== clientId;
+    option.disabled = option.hidden;
+  }
+  if (establishmentSelect.selectedOptions[0]?.disabled) establishmentSelect.value = '';
+  const client = findClientById(clientId);
+  const cpf = normalizeDigits(client?.cnpj || '');
+  const sameCpfEstablishmentIds = new Set((state.establishmentsByClient?.[clientId] || [])
+    .filter((item) => normalizeDigits(item.cnpj || '') === cpf)
+    .map((item) => item.id));
+  for (const option of certificateSelect.options) {
+    if (!option.value) continue;
+    const certClientId = option.getAttribute('data-nfesc-client-id') || '';
+    const certEstablishmentId = option.getAttribute('data-nfesc-establishment-id') || '';
+    const allowedScope = !certClientId || certClientId === clientId;
+    const allowedEstablishment = !certEstablishmentId || sameCpfEstablishmentIds.has(certEstablishmentId);
+    option.hidden = !allowedScope || !allowedEstablishment;
+    option.disabled = option.hidden || !state.certificates.find((item) => item.id === option.value)?.ativo;
+  }
+  if (certificateSelect.selectedOptions[0]?.disabled) certificateSelect.value = '';
+}
+
+async function loadNfeScClientData(clientId) {
+  if (!clientId) return [];
+  const [controls, documentPage] = await Promise.all([
+    apiRequest(`/nfe-sc/controles?clienteId=${encodeURIComponent(clientId)}`, { cache: false }).catch(() => null),
+    apiRequest(`/nfe-sc/documentos?clienteId=${encodeURIComponent(clientId)}&pageSize=30`, { cache: false }).catch(() => null)
+  ]);
+  if (Array.isArray(controls)) {
+    state.nfeScControls = [
+      ...state.nfeScControls.filter((item) => item.clienteId !== clientId),
+      ...controls
+    ];
+  }
+  if (documentPage && Array.isArray(documentPage.items)) {
+    state.nfeScDocuments = [
+      ...state.nfeScDocuments.filter((item) => item.clienteId !== clientId),
+      ...documentPage.items.map((item) => ({ ...item, clienteId: clientId }))
+    ];
+  }
+  return Array.isArray(controls) ? controls : [];
+}
+
+async function submitNfeScConfigureForm(form) {
+  const values = Object.fromEntries(new FormData(form).entries());
+  const clientId = String(values.clienteId || '');
+  try {
+    const result = await apiRequest('/nfe-sc/controles', {
+      method: 'POST',
+      body: {
+        ...values,
+        indAtor: Number(values.indAtor),
+        autorizacaoContabilistaConfirmada: Boolean(form.elements.autorizacaoContabilistaConfirmada?.checked)
+      }
+    });
+    await loadNfeScClientData(clientId);
+    render();
+    pushToast(result?.id ? 'Controle de NF-e rural SEF/SC salvo.' : 'Configuração SEF/SC salva.', 'success');
+  } catch (error) {
+    pushToast(`Falha ao salvar configuração de NF-e SEF/SC: ${toErrorMessage(error)}`, 'error');
+  }
+}
+
+async function executeNfeScControlAction(action, controlId, clientId) {
+  if (!controlId || !clientId) return;
+  try {
+    const endpoint = action === 'nfe-sc-run' ? 'rodar-agora' : 'pausar';
+    const result = await apiRequest(`/nfe-sc/controles/${encodeURIComponent(controlId)}/${endpoint}`, {
+      method: 'POST',
+      body: { clienteId: clientId }
+    });
+    await loadNfeScClientData(clientId);
+    render();
+    if (action === 'nfe-sc-run' && result?.status === 'processando') {
+      pushToast(result.started ? 'Consulta SEF/SC iniciada em segundo plano.' : 'A consulta SEF/SC já está em andamento.', 'success');
+      void monitorNfeScControl(controlId, clientId);
+      return;
+    }
+    pushToast(action === 'nfe-sc-run' ? 'Consulta SEF/SC iniciada.' : 'Controle SEF/SC pausado.', 'success');
+  } catch (error) {
+    pushToast(`Falha na operação de NF-e SEF/SC: ${toErrorMessage(error)}`, 'error');
+  }
+}
+
+async function monitorNfeScControl(controlId, clientId) {
+  if (!controlId || !clientId || activeNfeScMonitors.has(controlId)) return;
+  activeNfeScMonitors.add(controlId);
+  try {
+    while (true) {
+      await wait(NFCE_SC_POLL_INTERVAL_MS);
+      const controls = await apiRequest(`/nfe-sc/controles?clienteId=${encodeURIComponent(clientId)}`, { cache: false }).catch(() => null);
+      if (!Array.isArray(controls)) continue;
+      state.nfeScControls = [
+        ...state.nfeScControls.filter((item) => item.clienteId !== clientId),
+        ...controls
+      ];
+      const control = controls.find((item) => item.id === controlId);
+      if (state.route.name === 'buscas-nfe') render();
+      if (control?.status === 'processando') continue;
+      await loadNfeScClientData(clientId);
+      if (state.dataSource === 'api') await refreshApiData().catch(() => undefined);
+      else if (state.route.name === 'buscas-nfe') render();
+      if (String(control?.status || '').startsWith('erro')) {
+        pushToast(control.ultimaMensagem || 'A consulta SEF/SC terminou com erro.', 'error');
+      } else if (control?.status !== 'pausado') {
+        pushToast(control?.ultimaMensagem || 'Consulta SEF/SC concluída.', 'success');
+      }
+      return;
+    }
+  } catch (error) {
+    pushToast(`Não foi possível acompanhar a consulta SEF/SC: ${toErrorMessage(error)}`, 'error');
+  } finally {
+    activeNfeScMonitors.delete(controlId);
+  }
 }
 
 function getNfceScStats() {
@@ -6120,6 +6356,13 @@ function renderNfeSyncPage() {
         title: 'Diagnostico manual SEFAZ',
         subtitle: 'Sessao temporaria restrita a administradores; pausa o ciclo automatico do controle selecionado e respeita bloqueios oficiais.',
         contentHtml: renderNfeSefazDiagnosticPanel(),
+        defaultOpen: true
+      }) : ''}
+      ${state.auth.user?.role === 'admin' ? renderCollapsibleCard({
+        sectionKey: 'nfeScRural',
+        title: 'NF-e modelo 55 de produtores rurais — SEF/SC',
+        subtitle: 'Configure o CPF do produtor, a IE da propriedade e o certificado contabilista para baixar XMLs pela SEF/SC.',
+        contentHtml: renderNfeScRuralPanel(nfeEligibleClients),
         defaultOpen: true
       }) : ''}
       ${
@@ -13881,6 +14124,10 @@ function renderClientFormModal() {
                 <input name="inscricaoMunicipal" value="${escapeHtml(client?.inscricaoMunicipal || '')}" />
               </label>
               <label class="field">
+                Inscricao estadual
+                <input name="inscricaoEstadual" maxlength="50" value="${escapeHtml(client?.inscricaoEstadual || '')}" />
+              </label>
+              <label class="field">
                 Logradouro
                 <input name="logradouro" value="${escapeHtml(logradouroValue)}" placeholder="Rua Estrela, 628" />
               </label>
@@ -13944,20 +14191,22 @@ function renderEstablishmentFormModal() {
   if (!client) return '';
   const clientIdentifier = normalizeDigits(client.cnpj || '');
   const clientHasCnpj = clientIdentifier.length === 14;
+  const clientIsCpf = clientIdentifier.length === 11;
 
   return `
     <div class="overlay" data-action="overlay-close">
       <div class="modal" role="dialog" aria-modal="true">
         <div class="modal-header">
           <h3 class="modal-title">Adicionar estabelecimento</h3>
-          <p class="modal-subtitle">${clientHasCnpj ? `Vinculado a ${escapeHtml(client.razaoSocial)}. O CNPJ e a razao social estao preenchidos com os dados do cliente; altere-os para cadastrar uma filial.` : `Vinculado a ${escapeHtml(client.razaoSocial)} com CPF. Informe o CNPJ da filial.`}</p>
+          <p class="modal-subtitle">${clientHasCnpj ? `Vinculado a ${escapeHtml(client.razaoSocial)}. Informe os dados do CNPJ da filial.` : `Vinculado a ${escapeHtml(client.razaoSocial)} com CPF. Cadastre cada propriedade rural com o mesmo CPF e uma inscricao estadual distinta.`}</p>
         </div>
         <form id="establishmentForm">
           <input type="hidden" name="clienteId" value="${escapeHtml(client.id)}" />
           <div class="modal-body">
             <div class="form-grid two">
               <label class="field">Razao social<input name="razaoSocial" required value="${escapeHtml(client.razaoSocial || '')}" /></label>
-              <label class="field">CNPJ<input name="cnpj" required inputmode="numeric" maxlength="18" value="${escapeHtml(clientHasCnpj ? formatCnpj(clientIdentifier) : '')}" /></label>
+              <label class="field">${clientIsCpf ? 'CPF do produtor' : 'CNPJ'}<input name="cnpj" required inputmode="numeric" maxlength="18" value="${escapeHtml(clientHasCnpj ? formatCnpj(clientIdentifier) : clientIsCpf ? clientIdentifier : '')}" ${clientIsCpf ? 'readonly' : ''} /></label>
+              <label class="field">Inscricao estadual${clientIsCpf ? ' (obrigatoria)' : ''}<input name="inscricaoEstadual" maxlength="50" ${clientIsCpf ? 'required' : ''} /></label>
               <label class="field">Inscricao municipal<input name="inscricaoMunicipal" /></label>
               <label class="field">UF<input name="uf" maxlength="2" value="${escapeHtml(client.uf || '')}" /></label>
               <label class="field">Municipio<input name="municipioNome" value="${escapeHtml(client.municipio || '')}" /></label>
@@ -17247,6 +17496,7 @@ async function submitClientForm(form) {
     nomeFantasia: String(formData.get('nomeFantasia') || '').trim(),
     cnpj: normalizeDigits(String(formData.get('cnpj') || '')),
     inscricaoMunicipal: String(formData.get('inscricaoMunicipal') || '').trim(),
+    inscricaoEstadual: String(formData.get('inscricaoEstadual') || '').trim().toUpperCase(),
     logradouro: String(formData.get('logradouro') || '').trim(),
     bairro: String(formData.get('bairro') || '').trim(),
     cep: normalizeDigits(String(formData.get('cep') || '')),
@@ -17271,6 +17521,7 @@ async function submitClientForm(form) {
       nomeFantasia: payload.nomeFantasia || undefined,
       cnpj: payload.cnpj,
       inscricaoMunicipal: payload.inscricaoMunicipal || undefined,
+      inscricaoEstadual: payload.inscricaoEstadual || undefined,
       logradouro: payload.logradouro || undefined,
       bairro: payload.bairro || undefined,
       cep: payload.cep || undefined,
@@ -17350,20 +17601,30 @@ async function submitEstablishmentForm(form) {
   const formData = new FormData(form);
   const clientId = String(formData.get('clienteId') || '').trim();
   const client = findClientById(clientId);
-  const cnpj = normalizeDigits(String(formData.get('cnpj') || ''));
+  const clientIdentifier = normalizeDigits(client?.cnpj || '');
+  const clientIsCpf = clientIdentifier.length === 11;
+  const submittedIdentifier = normalizeDigits(String(formData.get('cnpj') || ''));
+  const cnpj = clientIsCpf ? clientIdentifier : submittedIdentifier;
   const razaoSocial = String(formData.get('razaoSocial') || '').trim();
+  const inscricaoEstadual = String(formData.get('inscricaoEstadual') || '').trim().toUpperCase();
   if (!client) {
     pushToast('Cliente nao encontrado para vincular o estabelecimento.', 'error');
     return;
   }
-  if (cnpj.length !== 14) {
-    pushToast('Informe um CNPJ com 14 digitos.', 'error');
+  if (cnpj.length !== (clientIsCpf ? 11 : 14)) {
+    pushToast(clientIsCpf ? 'O CPF da propriedade deve ser igual ao CPF do produtor.' : 'Informe um CNPJ com 14 digitos.', 'error');
+    return;
+  }
+  if (clientIsCpf && !inscricaoEstadual) {
+    pushToast('Informe a inscricao estadual rural da propriedade.', 'error');
     return;
   }
 
   const currentEstablishments = Array.isArray(state.establishmentsByClient?.[clientId]) ? state.establishmentsByClient[clientId] : [];
-  if (currentEstablishments.some((item) => normalizeDigits(item.cnpj || '') === cnpj)) {
-    pushToast('Ja existe um estabelecimento deste cliente com esse CNPJ.', 'error');
+  if (currentEstablishments.some((item) =>
+    normalizeDigits(item.cnpj || '') === cnpj && (!clientIsCpf || String(item.inscricaoEstadual || '').trim().toUpperCase() === inscricaoEstadual)
+  )) {
+    pushToast(clientIsCpf ? 'Ja existe uma propriedade deste produtor com essa inscricao estadual.' : 'Ja existe um estabelecimento deste cliente com esse CNPJ.', 'error');
     return;
   }
 
@@ -17371,6 +17632,7 @@ async function submitEstablishmentForm(form) {
   const payload = {
     cnpj,
     razaoSocial,
+    inscricaoEstadual: inscricaoEstadual || undefined,
     inscricaoMunicipal: optionalText('inscricaoMunicipal'),
     uf: optionalText('uf')?.toUpperCase(),
     municipioNome: optionalText('municipioNome'),
@@ -25286,6 +25548,7 @@ function buildClientsFromApi(apiClients, establishmentsByClient, certificatesByC
       nomeFantasia: client.nomeFantasia || '',
       cnpj: normalizeDigits(client.cnpj || ''),
       inscricaoMunicipal: primaryEstablishment?.inscricaoMunicipal || '',
+      inscricaoEstadual: primaryEstablishment?.inscricaoEstadual || '',
       logradouro: primaryEstablishment?.logradouro || '',
       bairro: primaryEstablishment?.bairro || '',
       cep: primaryEstablishment?.cep || '',

@@ -143,6 +143,7 @@ model ClienteEstabelecimento {
   id                  String   @id @default(uuid()) @db.Uuid
   clienteId           String   @map("cliente_id") @db.Uuid
   cnpj                String   @db.VarChar(14)
+  inscricaoEstadual   String   @default("") @map("inscricao_estadual") @db.VarChar(50)
   razaoSocial         String?  @map("razao_social") @db.VarChar(255)
   inscricaoMunicipal  String?  @map("inscricao_municipal") @db.VarChar(50)
   logradouro          String?  @db.VarChar(255)
@@ -170,7 +171,8 @@ model ClienteEstabelecimento {
   nfeAutomacaoAuditorias    NfeAutomacaoAuditoria[]
   nfeXmlRecuperacoes        NfeXmlRecuperacao[]
 
-  @@unique([clienteId, cnpj], map: "cliente_estabelecimentos_cliente_id_cnpj_key")
+  // A migration also keeps CNPJ (14 digits) unique with a partial database index.
+  @@unique([clienteId, cnpj, inscricaoEstadual], map: "cliente_estabelecimentos_cliente_cnpj_ie_key")
   @@map("cliente_estabelecimentos")
 }
 
@@ -524,8 +526,10 @@ model NfeDocumento {
   resumoDisponivel        Boolean             @default(false) @map("resumo_disponivel")
   xmlCompletoDisponivel   Boolean             @default(false) @map("xml_completo_disponivel")
   cnpjEmitente            String?             @map("cnpj_emitente") @db.VarChar(14)
+  ieEmitente              String?             @map("ie_emitente") @db.VarChar(50)
   razaoSocialEmitente     String?             @map("razao_social_emitente") @db.VarChar(255)
   cnpjDestinatario        String?             @map("cnpj_destinatario") @db.VarChar(14)
+  ieDestinatario          String?             @map("ie_destinatario") @db.VarChar(50)
   razaoSocialDestinatario String?             @map("razao_social_destinatario") @db.VarChar(255)
   valorTotal              Decimal?            @map("valor_total") @db.Decimal(15, 2)
   xmlResumoPath           String?             @map("xml_resumo_path") @db.Text

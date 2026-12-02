@@ -15,7 +15,7 @@ export class ClientsController {
   @Roles('admin', 'comum')
   @ApiOperation({
     summary: 'Cadastra um cliente e seu estabelecimento principal',
-    description: 'Aceita CPF com 11 digitos ou CNPJ com 14 digitos no campo cnpj. Disponivel para usuarios administradores e usuarios comuns.'
+    description: 'Aceita CPF com 11 digitos ou CNPJ com 14 digitos no campo cnpj. A IE informada e armazenada no estabelecimento principal e identifica a propriedade rural quando o cliente e pessoa fisica. Disponivel para usuarios administradores e usuarios comuns.'
   })
   create(@Body() dto: CreateClientDto) {
     return this.clientsService.create(dto);

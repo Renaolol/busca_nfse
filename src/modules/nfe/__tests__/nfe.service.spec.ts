@@ -19,6 +19,7 @@ describe('NfeService', () => {
     },
     clienteEstabelecimento: {
       findUnique: jest.fn(),
+      findFirst: jest.fn(),
       findMany: jest.fn()
     },
     certificado: {
@@ -125,11 +126,13 @@ describe('NfeService', () => {
       cnpj: '12345678000199',
       municipioCodigoIbge: '4204202'
     });
+    prisma.clienteEstabelecimento.findFirst.mockResolvedValue(null);
     prisma.clienteEstabelecimento.findMany.mockResolvedValue([
       {
         id: 'estab-1',
         clienteId: 'cliente-1',
         cnpj: '12345678000199',
+        inscricaoEstadual: '',
         municipioCodigoIbge: '4204202',
         createdAt: new Date('2026-06-29T00:00:00.000Z')
       }
@@ -1484,9 +1487,27 @@ describe('NfeService', () => {
         id: 'estab-1',
         clienteId: 'cliente-1',
         cnpj: '01861020970',
+        inscricaoEstadual: '251040852',
+        ativo: true,
+        municipioCodigoIbge: '4204202'
+      },
+      {
+        id: 'estab-2',
+        clienteId: 'cliente-1',
+        cnpj: '01861020970',
+        inscricaoEstadual: '251040860',
+        ativo: true,
         municipioCodigoIbge: '4204202'
       }
     ]);
+    prisma.certificado.findMany.mockResolvedValue([{
+      id: 'cert-2',
+      clienteId: 'cliente-1',
+      nome: 'Certificado da segunda propriedade',
+      estabelecimentoId: 'estab-2',
+      cnpjTitular: '01861020970',
+      arquivoCriptografadoPath: 'certificados/cliente-1/cert-2.bin'
+    }]);
     (distribuicaoClient.distribuirPorNsu as jest.Mock).mockResolvedValue({
       statusCode: 200,
       cStat: '137',
@@ -1498,12 +1519,38 @@ describe('NfeService', () => {
     });
 
     const result = await service.ativarSyncNoNsuAtual({ clienteId: 'cliente-1' });
-
     expect(distribuicaoClient.distribuirPorNsu).toHaveBeenCalledWith(
       expect.objectContaining({ cnpjConsulta: '01861020970', ultNsu: 0n })
     );
+    expect(distribuicaoClient.distribuirPorNsu).toHaveBeenCalledTimes(1);
+    expect(distribuicaoClient.distribuirPorNsu).toHaveBeenCalledWith(expect.objectContaining({ certificateId: 'cert-2' }));
+    expect(prisma.nfeSyncControle.create).toHaveBeenCalledTimes(1);
     expect(dominioXmlSource.listDocuments).not.toHaveBeenCalled();
     expect(result.controlesInicializados).toBe(1);
+  });
+
+  it('vincula NF-e SEF/SC a propriedade pelo CPF e IE do emitente', async () => {
+    prisma.clienteEstabelecimento.findFirst.mockResolvedValue({ id: 'estab-ie' });
+
+    await service.persistSefScNfeDocument({
+      clienteId: 'cliente-1',
+      estabelecimentoId: 'estab-1',
+      ambiente: NfeAmbiente.producao,
+      cpfConsulta: '00186102097',
+      schema: 'nfeProc_v4.00',
+      xml: `<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe"><NFe><infNFe Id="NFe35260612345678000199550010000001231000001231"><ide><mod>55</mod><serie>1</serie><nNF>123</nNF><tpAmb>1</tpAmb><dhEmi>2026-06-29T10:00:00-03:00</dhEmi></ide><emit><CPF>00186102097</CPF><IE>251040852</IE><xNome>Produtor</xNome></emit><dest><CNPJ>99888777000166</CNPJ><xNome>Destinatario</xNome></dest><total><ICMSTot><vNF>150.00</vNF></ICMSTot></total></infNFe></NFe><protNFe><infProt><cStat>100</cStat></infProt></protNFe></nfeProc>`
+    });
+
+    expect(prisma.clienteEstabelecimento.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ clienteId: 'cliente-1', cnpj: '00186102097', inscricaoEstadual: '251040852', ativo: true })
+    }));
+    expect(prisma.nfeDocumento.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ estabelecimentoId: 'estab-ie', ieEmitente: '251040852' })
+    }));
+    expect(prisma.nfeDocumentoVinculo.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ estabelecimentoId: 'estab-ie' })
+    }));
   });
 
   it('roda distribuicao e persiste NF-e sincronizada', async () => {

@@ -518,7 +518,13 @@ export class NfeService implements OnModuleInit, OnModuleDestroy {
 
     await this.ensureClientEligibleForNfeSync(dto.clienteId);
     const ambiente = dto.ambiente ?? NfeAmbiente.producao;
-    const establishments = targetEstablishments ?? (await this.resolveTargetEstablishments(dto.clienteId));
+    const resolvedEstablishments = targetEstablishments ?? (await this.resolveTargetEstablishments(dto.clienteId));
+    const establishmentsByActor = new Map<string, (typeof resolvedEstablishments)[number]>();
+    for (const establishment of resolvedEstablishments) {
+      const actor = this.normalizeCnpj(establishment.cnpj) || establishment.cnpj;
+      if (!establishmentsByActor.has(actor)) establishmentsByActor.set(actor, establishment);
+    }
+    const establishments = Array.from(establishmentsByActor.values());
     const detalhes: Array<{
       estabelecimentoId: string;
       cnpjConsulta: string;
@@ -1415,6 +1421,25 @@ export class NfeService implements OnModuleInit, OnModuleDestroy {
       }
       if (this.resolveDocumentoAmbiente(parsed.tpAmb) !== params.ambiente) {
         throw new BadRequestException('O ambiente da NF-e SEF/SC diverge do controle configurado');
+      }
+      const cpfConsulta = this.normalizeCnpj(params.cpfConsulta);
+      const ieDoAtor =
+        this.normalizeCnpj(parsed.cnpjEmitente) === cpfConsulta
+          ? parsed.ieEmitente
+          : this.normalizeCnpj(parsed.cnpjDestinatario) === cpfConsulta
+            ? parsed.ieDestinatario
+            : undefined;
+      if (cpfConsulta && ieDoAtor) {
+        const matchedEstablishment = await this.prisma.clienteEstabelecimento.findFirst({
+          where: {
+            clienteId: params.clienteId,
+            cnpj: cpfConsulta,
+            inscricaoEstadual: ieDoAtor,
+            ativo: true
+          },
+          select: { id: true }
+        });
+        if (matchedEstablishment) params = { ...params, estabelecimentoId: matchedEstablishment.id };
       }
     }
 
@@ -4415,9 +4440,11 @@ export class NfeService implements OnModuleInit, OnModuleDestroy {
       schemaDoc: params.document.schema || parsed.schemaDoc,
       cnpjEmitente:
         parsed.cnpjEmitente ?? (tipoRelacao === NfeTipoRelacao.emitida ? cnpjConsulta : existing?.cnpjEmitente),
+      ieEmitente: parsed.ieEmitente ?? existing?.ieEmitente,
       razaoSocialEmitente: parsed.razaoSocialEmitente,
       cnpjDestinatario:
         parsed.cnpjDestinatario ?? (tipoRelacao === NfeTipoRelacao.recebida ? cnpjConsulta : existing?.cnpjDestinatario),
+      ieDestinatario: parsed.ieDestinatario ?? existing?.ieDestinatario,
       razaoSocialDestinatario: parsed.razaoSocialDestinatario,
       valorTotal: this.toDecimal(parsed.valorTotal),
       origem: params.origem,
@@ -4452,9 +4479,11 @@ export class NfeService implements OnModuleInit, OnModuleDestroy {
       resumoDisponivel: !isFull,
       xmlCompletoDisponivel: isFull,
       cnpjEmitente: parsed.cnpjEmitente ?? (tipoRelacao === NfeTipoRelacao.emitida ? cnpjConsulta : undefined),
+      ieEmitente: parsed.ieEmitente,
       razaoSocialEmitente: parsed.razaoSocialEmitente,
       cnpjDestinatario:
         parsed.cnpjDestinatario ?? (tipoRelacao === NfeTipoRelacao.recebida ? cnpjConsulta : undefined),
+      ieDestinatario: parsed.ieDestinatario,
       razaoSocialDestinatario: parsed.razaoSocialDestinatario,
       valorTotal: this.toDecimal(parsed.valorTotal),
       xmlResumoPath: isFull ? undefined : storageKey,
@@ -6344,6 +6373,14 @@ export class NfeService implements OnModuleInit, OnModuleDestroy {
     preferredCertificateId?: string
   ): Promise<Pick<Certificado, 'id'>> {
     const documentType = this.getDocumentTypeLabel(cnpjConsulta);
+    const cpfActor = this.isCpf(cnpjConsulta);
+    const cpfEstablishments = cpfActor
+      ? await this.prisma.clienteEstabelecimento.findMany({
+          where: { clienteId, cnpj: this.normalizeCnpj(cnpjConsulta), ativo: true },
+          select: { id: true }
+        })
+      : [];
+    const cpfEstablishmentIds = cpfEstablishments.map((item) => item.id);
     const now = new Date();
     const certificates = await this.prisma.certificado.findMany({
       where: {
@@ -6352,10 +6389,9 @@ export class NfeService implements OnModuleInit, OnModuleDestroy {
           {
             OR: [
               ...(preferredCertificateId ? [{ id: preferredCertificateId }] : []),
-              {
-                clienteId,
-                estabelecimentoId
-              },
+              ...(cpfActor
+                ? [{ clienteId, estabelecimentoId: { in: cpfEstablishmentIds } }]
+                : [{ clienteId, estabelecimentoId }]),
               {
                 clienteId,
                 estabelecimentoId: null,
@@ -6379,13 +6415,13 @@ export class NfeService implements OnModuleInit, OnModuleDestroy {
       }
     });
 
-    const cpfActor = this.isCpf(cnpjConsulta);
     const holderMatchesActor = (item: Pick<Certificado, 'cnpjTitular'>) =>
       this.normalizeCnpj(item.cnpjTitular) === this.normalizeCnpj(cnpjConsulta);
     const certificate = preferredCertificateId
       ? certificates.find((item) => item.id === preferredCertificateId)
       : cpfActor
         ? certificates.find((item) => item.estabelecimentoId === estabelecimentoId && holderMatchesActor(item)) ??
+          certificates.find((item) => cpfEstablishmentIds.includes(item.estabelecimentoId || '') && holderMatchesActor(item)) ??
           certificates.find((item) => item.estabelecimentoId === null && holderMatchesActor(item))
         : certificates.find((item) => item.estabelecimentoId === estabelecimentoId) ??
           certificates.find((item) => item.estabelecimentoId === null);

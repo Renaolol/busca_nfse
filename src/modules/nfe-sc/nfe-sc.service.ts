@@ -61,7 +61,7 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
 
   async listControls(clienteId: string) {
     await this.ensureClient(clienteId);
-    return this.prisma.nfeScSyncControle.findMany({
+    const controls = await this.prisma.nfeScSyncControle.findMany({
       where: { clienteId },
       select: {
         id: true,
@@ -80,11 +80,12 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
         totalDocumentosBaixados: true,
         createdAt: true,
         updatedAt: true,
-        estabelecimento: { select: { id: true, cnpj: true, razaoSocial: true } },
+        estabelecimento: { select: { id: true, cnpj: true, inscricaoEstadual: true, razaoSocial: true } },
         certificado: { select: { id: true, nome: true, validadeFim: true, ativo: true } }
       },
       orderBy: [{ estabelecimento: { razaoSocial: 'asc' } }, { ambiente: 'asc' }]
     });
+    return controls.map((control) => ({ ...control, ultimoNsuConsultado: control.ultimoNsuConsultado.toString() }));
   }
 
   async listDocuments(clienteId: string, page = 1, pageSize = 100) {
@@ -117,22 +118,35 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
               status: true,
               tipoRelacao: true,
               xmlCompletoDisponivel: true,
-              origem: true
+              cnpjEmitente: true,
+              ieEmitente: true,
+              cnpjDestinatario: true,
+              ieDestinatario: true,
+              origem: true,
+              vinculos: {
+                where: { clienteId },
+                select: { estabelecimentoId: true }
+              }
             }
           }
         }
       })
     ]);
     return {
-      items: rows.map((row) => ({
-        ...row,
-        documento: {
-          ...row.documento,
-          estabelecimentoId: row.controle?.estabelecimentoId ?? row.documento.estabelecimentoId
-        },
-        nsu: row.nsu.toString(),
-        origem: 'sef_sc_nfe' as const
-      })),
+      items: rows.map((row) => {
+        const { controle, documento, ...trace } = row;
+        const { vinculos = [], ...document } = documento;
+        return {
+          ...trace,
+          documento: {
+            ...document,
+            estabelecimentoId: vinculos[0]?.estabelecimentoId ?? document.estabelecimentoId
+          },
+          estabelecimentoControleId: controle?.estabelecimentoId,
+          nsu: row.nsu.toString(),
+          origem: 'sef_sc_nfe' as const
+        };
+      }),
       total,
       page,
       pageSize,
@@ -157,6 +171,15 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
     if (!this.isValidCpf(cpfConsulta)) {
       throw new BadRequestException('Esta configuracao exige que o estabelecimento esteja cadastrado com um CPF valido de produtor rural');
     }
+    if (!String(establishment.inscricaoEstadual || '').trim()) {
+      throw new BadRequestException('Cadastre a inscricao estadual rural da propriedade antes de configurar a consulta SEF/SC');
+    }
+
+    const cpfEstablishments = await this.prisma.clienteEstabelecimento.findMany({
+      where: { clienteId: dto.clienteId, cnpj: cpfConsulta, ativo: true },
+      select: { id: true }
+    });
+    const cpfEstablishmentIds = cpfEstablishments.map((item) => item.id);
 
     const now = new Date();
     const certificate = await this.prisma.certificado.findFirst({
@@ -166,7 +189,7 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
         tipo: 'A1',
         AND: [
           { OR: [{ clienteId: dto.clienteId }, { clienteId: null }] },
-          { OR: [{ estabelecimentoId: dto.estabelecimentoId }, { estabelecimentoId: null }] },
+          { OR: [{ estabelecimentoId: { in: cpfEstablishmentIds } }, { estabelecimentoId: null }] },
           { OR: [{ validadeFim: null }, { validadeFim: { gt: now } }] }
         ]
       },
@@ -182,7 +205,7 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
           ambiente: dto.ambiente
         }
       },
-      select: { id: true, ultimoNsuConsultado: true, indAtor: true, status: true }
+      select: { id: true, estabelecimentoId: true, ultimoNsuConsultado: true, indAtor: true, status: true }
     });
     if (current?.status === NfeSyncStatus.processando) {
       throw new ConflictException('Pause a consulta SEF/SC antes de alterar a configuracao');
@@ -191,7 +214,7 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
       throw new BadRequestException('O filtro Emitente/Destinatario nao pode mudar depois do primeiro NSU; crie outro escopo para manter a rastreabilidade');
     }
 
-    return this.prisma.nfeScSyncControle.upsert({
+    const control = await this.prisma.nfeScSyncControle.upsert({
       where: {
         clienteId_cnpjConsulta_ambiente: {
           clienteId: dto.clienteId,
@@ -212,7 +235,7 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
         ultimaMensagem: 'Configuracao registrada. O vinculo cadastral sera novamente validado pela SEF/SC a cada consulta.'
       },
       update: {
-        estabelecimentoId: establishment.id,
+        estabelecimentoId: current?.estabelecimentoId ?? establishment.id,
         certificadoId: certificate.id,
         indAtor: dto.indAtor,
         autorizacaoConfirmadaEm: now,
@@ -232,6 +255,7 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
         ultimaMensagem: true
       }
     });
+    return { ...control, ultimoNsuConsultado: control.ultimoNsuConsultado.toString() };
   }
 
   async pause(clienteId: string, id: string) {

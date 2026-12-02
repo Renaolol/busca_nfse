@@ -15,9 +15,10 @@ O requisitante precisa ser contabilista e estar vinculado ao CPF/CNPJ consultado
 ## Configuracao segura
 
 - O modo padrao e mock. Use `NFE_SC_CLIENT_MODE=mock` para desenvolvimento/testes; o cliente real so e selecionado fora de `NODE_ENV=test` quando a variavel for exatamente `real`.
-- A pagina `Buscas NF-e` nao exibe o painel de busca SEF/SC. A configuracao e o acionamento manual seguem disponiveis pelos endpoints administrativos descritos abaixo. No modo mock, nenhuma consulta e enviada a SEF/SC e nenhum certificado real e usado.
+- A pagina `Buscas NF-e` exibe para administradores o painel `NF-e modelo 55 de produtores rurais — SEF/SC`, com configuracao, cursor, status, acoes de consulta/pausa e ultimos documentos importados. No modo mock, nenhuma consulta e enviada a SEF/SC e nenhum certificado real e usado.
 - Configure pelo endpoint administrativo somente depois de confirmar, fora do NotaSync, que o titular do A1 contabilista tem vinculo com o produtor na SEF/SC. O servico retorna `8002` se a autorizacao nao estiver reconhecida.
-- A configuracao aceita somente estabelecimento com CPF valido e certificado A1 ativo, nao vencido e vinculado ao cliente/estabelecimento. Trocar certificado preserva o cursor. O filtro `indAtor` fica imutavel depois do primeiro NSU para evitar pular documentos.
+- A configuracao aceita somente estabelecimento ativo com CPF valido e IE rural cadastrada, alem de certificado A1 ativo, nao vencido e vinculado ao cliente ou a uma das propriedades do mesmo CPF. A IE precisa ser unica por produtor. Trocar propriedade ou certificado preserva o cursor; o controle continua associado ao primeiro estabelecimento que o criou. O filtro `indAtor` fica imutavel depois do primeiro NSU para evitar pular documentos.
+- Cada CPF tem um unico cursor SEF/SC por cliente e ambiente, ainda que possua varias propriedades/IEs. O XML identifica a propriedade pela IE do lado em que o CPF consultado atua; quando nao houver IE correspondente, usa-se o estabelecimento associado ao controle. A IE do emitente e do destinatario tambem fica armazenada no documento normalizado.
 - O agendamento automatico e opt-in: mantenha `NFE_SC_AUTO_RUN_ENABLED=false` (padrao) para execucao manual; com `true`, somente controles criados e confirmados por administrador, ativos e vencidos entram na fila. Controles pausados ficam fora. O consumidor conserva leases, cursor independente, espera configurada e limites de requisicoes por processo.
 - A integracao nao envia manifestacao do destinatario e nao consulta certificado real durante a configuracao. O XML do certificado e a senha continuam usando o storage criptografado existente.
 - Logs nao registram CPF/CNPJ, certificado, chave, XML ou resposta SOAP. Mensagens de status redigem identificadores que possam aparecer em `xMotivo`.
@@ -50,3 +51,12 @@ O cursor so avanca depois que o documento e validado pelo parser, persistido pel
 - [Pagina SEF/SC: Web service para Download de NFCe](https://www.sef.sc.gov.br/saiba-mais/web-service-para-download-de-nfce)
 - [Pagina oficial de Notas Tecnicas NF-e, com NT 2014.002 v1.40](https://www.nfe.fazenda.gov.br/portal/consulta.aspx/listaConteudo.aspx?AspxAutoDetectCookieSupport=1&tipoConteudo=04BIflQt1aY%3D)
 - [NT 2014.002 v1.40 - arquivo oficial](https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=uWO2d%2FgTuWg%3D)
+
+## Operacao pela interface
+
+1. Cadastre o cliente produtor com CPF e informe a IE no estabelecimento principal, ou abra os detalhes do cliente e adicione cada propriedade usando o mesmo CPF e uma IE distinta.
+2. Em `Buscas NF-e`, abra `NF-e modelo 55 de produtores rurais — SEF/SC`, selecione produtor, propriedade/IE, certificado A1 de contabilista, filtro de ator e confirme que o vinculo foi verificado na SEF/SC.
+3. Salve a configuracao e use `Consultar agora`; o painel mostra o cursor, a ultima atividade, mensagens de retorno, quantidade importada e os NSUs recentes. A consulta roda em segundo plano e pode ser pausada sem perder o cursor.
+4. Os documentos persistidos tambem aparecem nas telas normais de NF-e e podem ser baixados conforme as permissoes e disponibilidade do XML.
+
+A migration `20261201120000_add_rural_nfe_ie_support` adiciona IE ao estabelecimento e aos dados da NF-e. Ela permite varias propriedades por CPF/IE e mantem um indice unico parcial para impedir duplicidade de CNPJ empresarial. O cursor nacional existente tambem e deduplicado por CPF ao ativar a busca quando o produtor possui varias propriedades.

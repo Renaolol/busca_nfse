@@ -11,8 +11,10 @@ export interface ParsedNfe {
   dataAutorizacao?: Date;
   status?: string;
   cnpjEmitente?: string;
+  ieEmitente?: string;
   razaoSocialEmitente?: string;
   cnpjDestinatario?: string;
+  ieDestinatario?: string;
   razaoSocialDestinatario?: string;
   destinatarioEnderecoLogradouro?: string;
   destinatarioEnderecoNumero?: string;
@@ -229,9 +231,11 @@ export class NfeXmlParserService {
       cnpjEmitente:
         this.normalizeCnpj(this.extractNestedAny(xml, ['emit'], ['CNPJ', 'CPF'])) ??
         this.normalizeCnpj(summary ? this.extract(xml, ['CNPJ', 'CPF']) : undefined),
+      ieEmitente: this.normalizeIe(this.extractNestedAny(xml, ['emit'], ['IE'])),
       razaoSocialEmitente:
         this.extractNestedAny(xml, ['emit'], ['xNome']) ?? (summary ? this.extract(xml, ['xNome']) : undefined),
       cnpjDestinatario: this.normalizeCnpj(this.extractNestedAny(xml, ['dest'], ['CNPJ', 'CPF'])),
+      ieDestinatario: this.normalizeIe(this.extractNestedAny(xml, ['dest'], ['IE'])),
       razaoSocialDestinatario: this.extractNestedAny(xml, ['dest'], ['xNome']),
       destinatarioEnderecoLogradouro: this.extractEnderecoField(xml, ['dest'], ['enderDest'], ['xLgr']),
       destinatarioEnderecoNumero: this.extractEnderecoField(xml, ['dest'], ['enderDest'], ['nro']),
@@ -514,6 +518,11 @@ export class NfeXmlParserService {
 
     const digits = value.replace(/\D/g, '');
     return digits || undefined;
+  }
+
+  private normalizeIe(value?: string): string | undefined {
+    const normalized = String(value || '').trim().toUpperCase();
+    return normalized && normalized !== 'ISENTO' ? normalized : undefined;
   }
 
   private isCancelamentoEvento(tipoEvento?: string, descricao?: string): boolean {

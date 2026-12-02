@@ -23,11 +23,38 @@ export class EstablishmentsService {
   ) {}
 
   async create(clienteId: string, dto: CreateEstablishmentDto): Promise<ClienteEstabelecimento> {
+    const client = await this.prisma.cliente.findUnique({
+      where: { id: clienteId },
+      select: { id: true, cnpj: true }
+    });
+    if (!client) throw new NotFoundException('Cliente nao encontrado para vincular o estabelecimento');
+
+    const cnpj = String(dto.cnpj || '').replace(/\D/g, '');
+    const clientIdentifier = String(client.cnpj || '').replace(/\D/g, '');
+    const ie = this.normalizeIe(dto.inscricaoEstadual) ?? '';
+    if (clientIdentifier.length === 11) {
+      if (cnpj !== clientIdentifier) {
+        throw new BadRequestException('Para cliente pessoa fisica, informe o mesmo CPF do produtor em cada propriedade rural');
+      }
+      if (!ie) throw new BadRequestException('Informe a inscricao estadual rural da propriedade');
+    } else if (cnpj.length !== 14) {
+      throw new BadRequestException('Estabelecimentos de cliente pessoa juridica devem usar CNPJ com 14 digitos');
+    }
+
+    if (cnpj.length === 14) {
+      const duplicateCnpj = await this.prisma.clienteEstabelecimento.findFirst({
+        where: { clienteId, cnpj },
+        select: { id: true }
+      });
+      if (duplicateCnpj) throw new ConflictException('Ja existe um estabelecimento deste cliente com esse CNPJ');
+    }
+
     try {
       return await this.prisma.clienteEstabelecimento.create({
         data: {
           clienteId,
-          cnpj: dto.cnpj,
+          cnpj,
+          inscricaoEstadual: ie,
           razaoSocial: dto.razaoSocial,
           inscricaoMunicipal: dto.inscricaoMunicipal,
           logradouro: dto.logradouro,
@@ -41,7 +68,7 @@ export class EstablishmentsService {
       });
     } catch (error) {
       if (this.isPrismaErrorCode(error, 'P2002')) {
-        throw new ConflictException('Ja existe um estabelecimento deste cliente com esse CNPJ');
+        throw new ConflictException('Ja existe um estabelecimento deste cliente com esse documento e inscricao estadual');
       }
       if (this.isPrismaErrorCode(error, 'P2003')) {
         throw new NotFoundException('Cliente nao encontrado para vincular o estabelecimento');
@@ -84,14 +111,22 @@ export class EstablishmentsService {
       throw new NotFoundException('Estabelecimento nao encontrado');
     }
 
-    return this.prisma.clienteEstabelecimento.update({
-      where: { id },
-      data: {
-        ...dto,
-        cep: this.normalizeCep(dto.cep),
-        uf: this.normalizeUf(dto.uf)
+    try {
+      return await this.prisma.clienteEstabelecimento.update({
+        where: { id },
+        data: {
+          ...dto,
+          inscricaoEstadual: this.normalizeIe(dto.inscricaoEstadual),
+          cep: this.normalizeCep(dto.cep),
+          uf: this.normalizeUf(dto.uf)
+        }
+      });
+    } catch (error) {
+      if (this.isPrismaErrorCode(error, 'P2002')) {
+        throw new ConflictException('Ja existe um estabelecimento deste cliente com esse documento e inscricao estadual');
       }
-    });
+      throw error;
+    }
   }
 
   private normalizeUf(value?: string | null): string | undefined {
@@ -101,6 +136,11 @@ export class EstablishmentsService {
 
   private normalizeCep(value?: string | null): string | undefined {
     const normalized = String(value || '').replace(/\D/g, '').slice(0, 8);
+    return normalized || undefined;
+  }
+
+  private normalizeIe(value?: string | null): string | undefined {
+    const normalized = String(value || '').trim().toUpperCase();
     return normalized || undefined;
   }
 

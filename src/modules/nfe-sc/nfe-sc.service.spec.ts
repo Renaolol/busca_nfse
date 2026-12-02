@@ -77,7 +77,10 @@ describe('NfeScService', () => {
       proximaExecucao: new Date(Date.now() + 60_000)
     };
     const prisma = {
-      clienteEstabelecimento: { findFirst: jest.fn().mockResolvedValue({ id: 'estab-1', cnpj: validCpf }) },
+      clienteEstabelecimento: {
+        findFirst: jest.fn().mockResolvedValue({ id: 'estab-1', cnpj: validCpf, inscricaoEstadual: '251040852' }),
+        findMany: jest.fn().mockResolvedValue([{ id: 'estab-1' }])
+      },
       certificado: { findFirst: jest.fn().mockResolvedValue({ id: 'cert-2' }) },
       nfeScSyncControle: {
         findUnique: jest.fn().mockResolvedValue(current),

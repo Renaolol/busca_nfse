@@ -1,11 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString, Length } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 
 export class CreateEstablishmentDto {
-  @ApiProperty({ description: 'CNPJ com 14 digitos numericos' })
+  @ApiProperty({ description: 'CNPJ com 14 digitos ou CPF com 11 digitos para propriedade de produtor rural' })
   @IsString()
-  @Length(14, 14)
+  @Matches(/^(?:\d{11}|\d{14})$/)
   cnpj!: string;
+
+  @ApiPropertyOptional({ description: 'Inscricao estadual da propriedade; obrigatoria para novo estabelecimento vinculado a produtor rural CPF' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  inscricaoEstadual?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

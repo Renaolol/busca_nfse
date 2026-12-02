@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class UpdateEstablishmentDto {
   @ApiPropertyOptional()
@@ -11,6 +11,12 @@ export class UpdateEstablishmentDto {
   @IsOptional()
   @IsString()
   inscricaoMunicipal?: string;
+
+  @ApiPropertyOptional({ description: 'Inscricao estadual da propriedade' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  inscricaoEstadual?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

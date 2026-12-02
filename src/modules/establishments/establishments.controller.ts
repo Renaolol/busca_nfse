@@ -35,7 +35,7 @@ export class EstablishmentsController {
   @Post('clientes/:clienteId/estabelecimentos')
   @TenantScope({ source: 'params', key: 'clienteId', required: true })
   @ApiCreatedResponse({ description: 'Estabelecimento cadastrado.' })
-  @ApiConflictResponse({ description: 'O cliente ja possui estabelecimento com esse CNPJ.' })
+  @ApiConflictResponse({ description: 'O cliente ja possui estabelecimento com esse CNPJ ou combinacao de CPF e inscricao estadual.' })
   @ApiNotFoundResponse({ description: 'Cliente nao encontrado.' })
   create(@Param('clienteId') clienteId: string, @Body() dto: CreateEstablishmentDto) {
     return this.establishmentsService.create(clienteId, dto);

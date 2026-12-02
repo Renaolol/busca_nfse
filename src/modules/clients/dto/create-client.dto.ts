@@ -22,6 +22,11 @@ export class CreateClientDto {
   @IsString()
   inscricaoMunicipal?: string;
 
+  @ApiPropertyOptional({ description: 'Inscricao estadual do estabelecimento principal, usada para identificar propriedades rurais' })
+  @IsOptional()
+  @IsString()
+  inscricaoEstadual?: string;
+
   @ApiPropertyOptional({ description: 'Logradouro do estabelecimento principal' })
   @IsOptional()
   @IsString()

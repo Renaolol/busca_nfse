@@ -65,8 +65,8 @@ export class NfeScController {
   @Post('controles')
   @TenantScope({ source: 'body', key: 'clienteId', required: true })
   @ApiOperation({
-    summary: 'Configura a distribuicao SEF/SC para um CPF de produtor rural.',
-    description: 'Somente administradores. Exige confirmacao de que o certificado pertence a contabilista com vinculo previamente verificado na SEF/SC. A SEF/SC revalida a autorizacao em cada consulta; o NotaSync nao consulta credenciais reais ao configurar.'
+    summary: 'Configura a distribuicao SEF/SC para o CPF e a inscricao estadual de uma propriedade rural.',
+    description: 'Somente administradores. Exige propriedade ativa cadastrada com CPF e inscricao estadual, certificado A1 e confirmacao de que o vinculo do contabilista foi previamente verificado na SEF/SC. O cursor segue unico por cliente, CPF e ambiente e nao e reiniciado ao trocar de certificado ou propriedade. A SEF/SC revalida a autorizacao em cada consulta; o NotaSync nao consulta credenciais reais ao configurar.'
   })
   configure(@Body() dto: ConfigureNfeScSyncDto, @Req() request: AuthenticatedRequest) {
     return this.service.configure(dto, request.authUser?.userId);

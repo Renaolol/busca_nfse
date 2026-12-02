@@ -23,9 +23,10 @@ describe('NfeXmlParserService', () => {
         <tpAmb>2</tpAmb>
         <dhEmi>2026-06-29T10:00:00-03:00</dhEmi>
       </ide>
-      <emit><CNPJ>12345678000199</CNPJ><xNome>Emitente Teste</xNome></emit>
+      <emit><CNPJ>12345678000199</CNPJ><IE>123456789</IE><xNome>Emitente Teste</xNome></emit>
       <dest>
         <CNPJ>99888777000166</CNPJ>
+        <IE>987654321</IE>
         <xNome>Destinatario Teste</xNome>
         <enderDest>
           <xLgr>Rua Principal</xLgr>
@@ -50,8 +51,10 @@ describe('NfeXmlParserService', () => {
       modelo: '55',
       tpAmb: '2',
       cnpjEmitente: '12345678000199',
+      ieEmitente: '123456789',
       razaoSocialEmitente: 'Emitente Teste',
       cnpjDestinatario: '99888777000166',
+      ieDestinatario: '987654321',
       razaoSocialDestinatario: 'Destinatario Teste',
       destinatarioEnderecoLogradouro: 'Rua Principal',
       destinatarioEnderecoNumero: '123',

@@ -1,12 +1,14 @@
 import { BadRequestException, ConflictException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
-import { PrismaService } from '../../../prisma/prisma.service';
 import { CepLookupClient } from '../../../integrations/cep-lookup/cep-lookup.types';
+import { PrismaService } from '../../../prisma/prisma.service';
 import { EstablishmentsService } from '../establishments.service';
 
 describe('EstablishmentsService', () => {
   const prisma = {
+    cliente: { findUnique: jest.fn() },
     clienteEstabelecimento: {
       create: jest.fn(),
+      findFirst: jest.fn(),
       findMany: jest.fn(),
       findUnique: jest.fn(),
       update: jest.fn()
@@ -17,6 +19,8 @@ describe('EstablishmentsService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.cliente.findUnique.mockResolvedValue({ id: 'cliente-1', cnpj: '12345678000199' });
+    prisma.clienteEstabelecimento.findFirst.mockResolvedValue(null);
   });
 
   it('cria estabelecimento normalizando CEP e UF', async () => {
@@ -29,14 +33,54 @@ describe('EstablishmentsService', () => {
     });
 
     expect(prisma.clienteEstabelecimento.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ clienteId: 'cliente-1', cep: '88010000', uf: 'SC', ativo: true })
+      data: expect.objectContaining({ clienteId: 'cliente-1', cnpj: '12345678000199', cep: '88010000', uf: 'SC', ativo: true })
     });
   });
 
   it('retorna conflito legivel para CNPJ repetido no cliente', async () => {
-    prisma.clienteEstabelecimento.create.mockRejectedValue({ code: 'P2002' });
+    prisma.clienteEstabelecimento.findFirst.mockResolvedValue({ id: 'est-1' });
 
     await expect(service.create('cliente-1', { cnpj: '12345678000199' })).rejects.toThrow(ConflictException);
+    expect(prisma.clienteEstabelecimento.create).not.toHaveBeenCalled();
+  });
+
+  it('cadastra propriedade de produtor rural com CPF e IE normalizada', async () => {
+    prisma.cliente.findUnique.mockResolvedValue({ id: 'cliente-1', cnpj: '52998224725' });
+    prisma.clienteEstabelecimento.create.mockResolvedValue({ id: 'propriedade-2' });
+
+    await service.create('cliente-1', {
+      cnpj: '52998224725',
+      inscricaoEstadual: '  sc-251040852 ',
+      razaoSocial: 'Propriedade Rural'
+    });
+
+    expect(prisma.clienteEstabelecimento.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        clienteId: 'cliente-1',
+        cnpj: '52998224725',
+        inscricaoEstadual: 'SC-251040852'
+      })
+    }));
+  });
+
+  it('exige IE e o mesmo CPF do cliente para cadastrar outra propriedade rural', async () => {
+    prisma.cliente.findUnique.mockResolvedValue({ id: 'cliente-1', cnpj: '52998224725' });
+    await expect(service.create('cliente-1', { cnpj: '52998224725', razaoSocial: 'Sem IE' }))
+      .rejects.toThrow(BadRequestException);
+    await expect(service.create('cliente-1', { cnpj: '12345678901', inscricaoEstadual: '123', razaoSocial: 'Outro CPF' }))
+      .rejects.toThrow(BadRequestException);
+    expect(prisma.clienteEstabelecimento.create).not.toHaveBeenCalled();
+  });
+
+  it('mapeia conflito de CPF + IE duplicados para HTTP 409', async () => {
+    prisma.cliente.findUnique.mockResolvedValue({ id: 'cliente-1', cnpj: '52998224725' });
+    prisma.clienteEstabelecimento.create.mockRejectedValue({ code: 'P2002' });
+
+    await expect(service.create('cliente-1', {
+      cnpj: '52998224725',
+      inscricaoEstadual: '251040852',
+      razaoSocial: 'Propriedade duplicada'
+    })).rejects.toThrow(ConflictException);
   });
 
   it('busca o endereco e o codigo IBGE por CEP', async () => {
