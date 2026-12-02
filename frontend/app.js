@@ -4848,7 +4848,8 @@ function renderNfeScRuralPanel(eligibleClients) {
     ...certificates.map((item) => {
       const scope = item.clientId ? 'Cliente' : 'Global';
       const establishment = item.estabelecimentoId || '';
-      return `<option value="${escapeHtml(item.id)}" data-nfesc-client-id="${escapeHtml(item.clientId || '')}" data-nfesc-establishment-id="${escapeHtml(establishment)}">${escapeHtml(`${item.apelido || 'Certificado'} · ${scope}${item.validade ? ` · validade ${formatDate(item.validade)}` : ''}`)}</option>`;
+      const identity = getNfeScCertificateIdentityLabel(item);
+      return `<option value="${escapeHtml(item.id)}" data-nfesc-client-id="${escapeHtml(item.clientId || '')}" data-nfesc-establishment-id="${escapeHtml(establishment)}">${escapeHtml(`${item.apelido || 'Certificado'} · ${identity} · ${scope}${item.validade ? ` · validade ${formatDate(item.validade)}` : ''}`)}</option>`;
     })
   ].join('');
   const controls = (state.nfeScControls || []).filter((item) => ruralClients.some((client) => client.id === item.clienteId));
@@ -4858,9 +4859,13 @@ function renderNfeScRuralPanel(eligibleClients) {
     const nextRunAt = control.proximaExecucao ? new Date(control.proximaExecucao) : null;
     const waitingForWindow = Boolean(nextRunAt && nextRunAt.getTime() > Date.now());
     const property = control.estabelecimento || {};
+    const linkedCertificate = state.certificates.find((item) => item.id === (control.certificadoId || control.certificado?.id));
+    const certificateName = linkedCertificate?.apelido || control.certificado?.nome || 'A1 configurado';
+    const certificateIdentity = linkedCertificate ? getNfeScCertificateIdentityLabel(linkedCertificate) : '';
+    const certificateSubject = linkedCertificate?.subject || '';
     return `<tr>
       <td>${escapeHtml(property.razaoSocial || '-')}<span class="row-sub">IE ${escapeHtml(property.inscricaoEstadual || '-')} · CPF ${escapeHtml(formatCpfCnpj(control.cnpjConsulta || property.cnpj || ''))}</span></td>
-      <td>${escapeHtml(control.certificado?.nome || 'A1 configurado')}</td>
+      <td>${escapeHtml(certificateName)}${certificateIdentity ? `<span class="row-sub" title="${escapeHtml(certificateSubject)}">Identidade no A1: ${escapeHtml(certificateIdentity)}</span>` : ''}</td>
       <td>${escapeHtml(String(control.ultimoNsuConsultado ?? '0'))}</td>
       <td>${statusBadge(isProcessing ? 'Consultando' : mapNfeSyncStatusLabel(control.status), toneFromNfeSyncStatus(control.status))}<span class="row-sub">${escapeHtml(formatDateTime(control.ultimaExecucao || control.updatedAt))}</span>${waitingForWindow ? `<span class="row-sub">Próxima consulta após ${escapeHtml(formatDateTime(control.proximaExecucao))}</span>` : ''}</td>
       <td>${escapeHtml(control.ultimaMensagem || 'Aguardando primeira consulta')}<span class="row-sub">${Number(control.totalDocumentosBaixados || 0)} documento(s) importado(s)</span></td>
@@ -4890,10 +4895,23 @@ function renderNfeScRuralPanel(eligibleClients) {
       <div class="stack-actions" style="grid-column:span 3;justify-content:flex-start"><button class="btn primary" type="submit" ${properties.length ? '' : 'disabled'}>Salvar configuração</button></div>
     </form>
     ${properties.length ? '' : '<p class="table-state">Cadastre o produtor com CPF e inclua pelo menos uma propriedade ativa com inscrição estadual para habilitar a configuração.</p>'}
-    <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>Produtor / propriedade</th><th>Certificado</th><th>Último NSU</th><th>Status</th><th>Atividade</th><th>Ações</th></tr></thead><tbody>${controlRows || '<tr><td colspan="6" class="table-state">Nenhum controle SEF/SC configurado.</td></tr>'}</tbody></table></div>
+    <div class="table-wrap" style="margin-top:16px"><table><thead><tr><th>Produtor / propriedade</th><th>Certificado / identidade A1</th><th>Último NSU</th><th>Status</th><th>Atividade</th><th>Ações</th></tr></thead><tbody>${controlRows || '<tr><td colspan="6" class="table-state">Nenhum controle SEF/SC configurado.</td></tr>'}</tbody></table></div>
     <h4 style="margin:18px 0 8px">Últimos XMLs distribuídos pela SEF/SC</h4>
     <div class="table-wrap"><table><thead><tr><th>NSU</th><th>IE vinculada</th><th>Número</th><th>Chave de acesso</th><th>Emissão</th><th>XML</th></tr></thead><tbody>${documentRows || '<tr><td colspan="6" class="table-state">Nenhum documento importado por esta origem.</td></tr>'}</tbody></table></div>
   `;
+}
+
+function getNfeScCertificateIdentityLabel(certificate) {
+  const subject = String(certificate?.subject || '');
+  const commonNameMatch = subject.match(/(?:^|[,\n])\s*CN\s*=\s*((?:\\.|[^,\n])*)/i);
+  const commonName = commonNameMatch?.[1]
+    ?.replace(/\\([,=+<>#;\\"])/g, '$1')
+    .trim();
+  const titular = normalizeDigits(certificate?.cnpjTitular || certificate?.cnpj || '');
+  const parts = [];
+  if (commonName) parts.push(commonName);
+  if (titular) parts.push(formatCpfCnpj(titular));
+  return parts.join(' · ') || 'titular não identificado';
 }
 
 function updateNfeScConfigOptions() {
@@ -25637,6 +25655,8 @@ function mapCertificateFromApi(cert, clientById, fallbackClientId = null) {
     estabelecimentoId: cert.estabelecimentoId || null,
     cliente: client?.razaoSocial || (clientId ? 'Cliente nao identificado' : 'Sem cliente vinculado'),
     cnpj: normalizeDigits(cert.cnpjTitular || client?.cnpj || ''),
+    cnpjTitular: normalizeDigits(cert.cnpjTitular || ''),
+    subject: cert.subject || '',
     tipo: cert.tipo || 'A1',
     apelido: cert.nome || 'Sem apelido',
     validade,
