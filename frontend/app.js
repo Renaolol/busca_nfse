@@ -3106,7 +3106,7 @@ function onDocumentChange(event) {
     updateNfceScConfigOptions();
     return;
   }
-  if (action === 'nfe-sc-client-select' || action === 'nfe-sc-establishment-select') {
+  if (action === 'nfe-sc-client-select' || action === 'nfe-sc-establishment-select' || action === 'nfe-sc-certificate-select') {
     updateNfeScConfigOptions();
     return;
   }
@@ -4913,10 +4913,13 @@ function renderNfeScRuralPanel(eligibleClients) {
     <form id="nfeScConfigureForm" class="form-grid">
       <label class="field">Produtor rural<select name="clienteId" data-action="nfe-sc-client-select" required>${renderOptions(ruralClients.map((client) => client.id), '', clientLabels, ruralClients.length ? 'Selecione o produtor' : 'Nenhum cliente CPF habilitado')}</select></label>
       <label class="field">Propriedade / IE<select name="estabelecimentoId" data-action="nfe-sc-establishment-select" required>${['<option value="">Selecione a propriedade</option>', ...properties.map((item) => `<option value="${escapeHtml(item.id)}" data-nfesc-client-id="${escapeHtml(item.clienteId)}">${escapeHtml(propertyLabels[item.id])}</option>`)].join('')}</select></label>
-      <label class="field">Certificado A1 do contabilista<select name="certificadoId" required>${certificateOptions}</select></label>
+      <label class="field">Certificado A1 do contabilista<select name="certificadoId" data-action="nfe-sc-certificate-select" required>${certificateOptions}</select></label>
+      <div id="nfeScProducerCertificateNotice" class="table-state" role="status" hidden style="grid-column:span 3;text-align:left;border-left:3px solid #e9a23b;">
+        Este A1 tem titular igual ao CPF do produtor. A SEF/SC só aceita esta configuração se o titular também estiver cadastrado como contabilista vinculado a esse CPF. Marque a confirmação apenas depois de verificar esse vínculo na SEF/SC. Para usar o A1 do produtor como destinatário, use a distribuição nacional em Buscas NF-e.
+      </div>
       <label class="field">Documentos em que o CPF atua<select name="indAtor" required>${renderOptions([1, 2, 3, 9], 3, { 1: 'Emitente', 2: 'Destinatário', 3: 'Emitente ou destinatário', 9: 'Emitente e destinatário' })}</select></label>
       <input type="hidden" name="ambiente" value="producao" />
-      <label class="field-inline" style="grid-column:span 2"><input name="autorizacaoContabilistaConfirmada" type="checkbox" required /><span>Confirmei na SEF/SC o vínculo do contabilista com este CPF.</span></label>
+      <label class="field-inline" style="grid-column:span 2"><input name="autorizacaoContabilistaConfirmada" type="checkbox" required /><span>Confirmei na SEF/SC que o titular deste certificado está cadastrado como contabilista vinculado a este CPF.</span></label>
       <div class="stack-actions" style="grid-column:span 3;justify-content:flex-start"><button class="btn primary" type="submit" ${properties.length ? '' : 'disabled'}>Salvar configuração</button></div>
     </form>
     ${properties.length ? '' : '<p class="table-state">Cadastre o produtor com CPF e inclua pelo menos uma propriedade ativa com inscrição estadual para habilitar a configuração.</p>'}
@@ -4965,6 +4968,10 @@ function updateNfeScConfigOptions() {
     option.disabled = option.hidden || !state.certificates.find((item) => item.id === option.value)?.ativo;
   }
   if (certificateSelect.selectedOptions[0]?.disabled) certificateSelect.value = '';
+  const selectedCertificate = state.certificates.find((item) => item.id === certificateSelect.value);
+  const certificateTitular = normalizeDigits(selectedCertificate?.cnpjTitular || selectedCertificate?.cnpj || '');
+  const producerCertificateNotice = form.querySelector('#nfeScProducerCertificateNotice');
+  if (producerCertificateNotice) producerCertificateNotice.hidden = !cpf || certificateTitular !== cpf;
 }
 
 async function loadNfeScClientData(clientId) {
