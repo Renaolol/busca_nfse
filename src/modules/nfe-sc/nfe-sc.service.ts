@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { NfeAmbiente, NfeSyncStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { NFE_SC_CLIENT, NfeScClient } from '../../integrations/nfe-sc/nfe-sc.types';
+import { NFE_SC_CLIENT, NfeScClient, NfeScClientError } from '../../integrations/nfe-sc/nfe-sc.types';
 import { NfeService } from '../nfe/nfe.service';
 import { ConfigureNfeScSyncDto } from './dto/configure-nfe-sc-sync.dto';
 
@@ -338,8 +338,17 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
           ultimoNsu: control.ultimoNsuConsultado,
           indAtor: control.indAtor
         });
-      } catch {
-        await this.stopAfterError(id, leaseUntil, 'Falha de transporte ou certificado; verifique a configuracao antes de tentar novamente.');
+      } catch (error) {
+        const isCertificateError = error instanceof NfeScClientError && error.category === 'certificate';
+        const safeMessage = error instanceof NfeScClientError
+          ? error.message
+          : 'Falha ao consultar a SEF/SC; o detalhe tecnico foi omitido por seguranca.';
+        await this.stopAfterError(
+          id,
+          leaseUntil,
+          safeMessage,
+          isCertificateError ? NfeSyncStatus.erro_certificado : NfeSyncStatus.erro_api
+        );
         return;
       } finally {
         releaseRequestSlot();
@@ -424,17 +433,22 @@ export class NfeScService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private async stopAfterError(id: string, leaseUntil: Date, safeMessage: string): Promise<void> {
+  private async stopAfterError(
+    id: string,
+    leaseUntil: Date,
+    safeMessage: string,
+    status: NfeSyncStatus = NfeSyncStatus.erro_api
+  ): Promise<void> {
     const next = new Date(Date.now() + 60 * 60 * 1000);
     const updated = await this.prisma.nfeScSyncControle.updateMany({
       where: { id, status: NfeSyncStatus.processando, proximaExecucao: leaseUntil },
       data: {
-        status: NfeSyncStatus.erro_api,
+        status,
         proximaExecucao: next,
         ultimaMensagem: safeMessage
       }
     });
-    if (updated.count) this.logger.warn(`Consulta SEF/SC interrompida para controle ${id}; cursor mantido no ultimo NSU confirmado.`);
+    if (updated.count) this.logger.warn(`Consulta SEF/SC interrompida para controle ${id}; ${safeMessage} Cursor mantido no ultimo NSU confirmado.`);
   }
 
   private async resumeExpiredExecutions(): Promise<void> {

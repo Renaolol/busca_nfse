@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { CryptoService } from '../../modules/shared/crypto.service';
 import { LocalStorageService } from '../../modules/storage/storage.service';
 import { PrismaService } from '../../prisma/prisma.service';
-import { NfeScClient, NfeScDfe, NfeScDownloadResult } from './nfe-sc.types';
+import { NfeScClient, NfeScClientError, NfeScDfe, NfeScDownloadResult } from './nfe-sc.types';
 
 const NS = 'http://www.satnfe.sef.sc.gov.br/ws/distribuicao-v2';
 const URL = 'https://satnfe.sef.sc.gov.br/ws/distribuicao/nfedownloadV2.asmx';
@@ -26,8 +26,16 @@ export class RealNfeScClient implements NfeScClient {
   ) {}
 
   async download(params: Parameters<NfeScClient['download']>[0]): Promise<NfeScDownloadResult> {
-    if (params.ambiente !== 'producao') throw new Error('O servico SEF/SC de NF-e esta publicado somente para producao');
-    if (!/^\d{11}$/.test(params.cpfConsulta)) throw new Error('O servico SEF/SC de NF-e requer CPF com 11 digitos');
+    try {
+      return await this.downloadInternal(params);
+    } catch (error) {
+      throw this.toSafeClientError(error);
+    }
+  }
+
+  private async downloadInternal(params: Parameters<NfeScClient['download']>[0]): Promise<NfeScDownloadResult> {
+    if (params.ambiente !== 'producao') throw new NfeScClientError('configuration', 'O servico SEF/SC de NF-e esta publicado somente para producao');
+    if (!/^\d{11}$/.test(params.cpfConsulta)) throw new NfeScClientError('configuration', 'O servico SEF/SC de NF-e requer CPF com 11 digitos');
 
     const certificate = await this.loadCertificate(params.certificadoId, params.clienteId, params.estabelecimentoId);
     const pfxPayload = await this.storage.getObject(certificate.arquivoCriptografadoPath);
@@ -40,16 +48,26 @@ export class RealNfeScClient implements NfeScClient {
     try {
       response = await this.request(envelope, { mode: 'pfx', pfx, passphrase });
     } catch (error) {
-      if (!this.isUnsupportedPkcs12Error(this.toErrorMessage(error))) throw new Error('Falha de transporte TLS ao consultar a distribuicao NF-e SEF/SC');
-      const credentials = await this.convertPfxToPemCredentials(pfx, passphrase);
+      if (this.isCertificateError(error)) {
+        const code = this.safeErrorCode(error);
+        const codeDescription = code ? ` Codigo de rede/TLS: ${code}.` : ' Confira o A1 e a cadeia de certificados TLS.';
+        throw new NfeScClientError('certificate', `Falha de certificado durante a autenticacao TLS.${codeDescription}`);
+      }
+      if (!this.isUnsupportedPkcs12Error(this.toErrorMessage(error))) throw this.toTransportError(error);
+      let credentials: PemCredentials;
+      try {
+        credentials = await this.convertPfxToPemCredentials(pfx, passphrase);
+      } catch {
+        throw new NfeScClientError('certificate', 'Nao foi possivel preparar o certificado A1 para autenticacao TLS; confirme o arquivo e a senha.');
+      }
       try {
         response = await this.request(envelope, credentials);
-      } catch {
-        throw new Error('Falha de transporte TLS ao consultar a distribuicao NF-e SEF/SC');
+      } catch (fallbackError) {
+        throw this.toTransportError(fallbackError);
       }
     }
     if (response.status < 200 || response.status >= 300) {
-      throw new Error(`Falha HTTP ${response.status} ao consultar a distribuicao NF-e SEF/SC`);
+      throw new NfeScClientError('http', `Falha HTTP ${response.status} ao consultar a distribuicao NF-e SEF/SC`);
     }
 
     const resultXml = this.extractSoapResult(response.body);
@@ -126,6 +144,14 @@ export class RealNfeScClient implements NfeScClient {
       (normalized.includes('pkcs12') && normalized.includes('unsupported')) ||
       normalized.includes('err_ossl_evp_unsupported') ||
       (normalized.includes('digital envelope routines') && normalized.includes('unsupported'));
+  }
+
+  private isCertificateError(error: unknown): boolean {
+    const code = this.safeErrorCode(error);
+    const message = this.toErrorMessage(error).toLowerCase();
+    return ['ERR_OSSL_BAD_DECRYPT', 'ERR_OSSL_EVP_BAD_DECRYPT'].includes(code || '') ||
+      Boolean(code?.startsWith('ERR_SSL_') && /(BAD_CERTIFICATE|UNKNOWN_CA|CERTIFICATE_REQUIRED|CERTIFICATE_VERIFY_FAILED)/.test(code)) ||
+      /mac verify failure|bad decrypt|alert unknown ca|alert bad certificate|certificate required/.test(message);
   }
 
   private async convertPfxToPemCredentials(pfx: Buffer, passphrase: string): Promise<PemCredentials> {
@@ -240,5 +266,38 @@ export class RealNfeScClient implements NfeScClient {
 
   private toErrorMessage(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
+  }
+
+  private toTransportError(error: unknown): NfeScClientError {
+    const code = this.safeErrorCode(error);
+    const codeDescription = code ? ` Codigo de rede/TLS: ${code}.` : ' Verifique a conectividade, TLS e o certificado A1.';
+    return new NfeScClientError('transport', `Falha de transporte TLS ao consultar a distribuicao NF-e SEF/SC.${codeDescription}`);
+  }
+
+  private safeErrorCode(error: unknown): string | null {
+    if (!error || typeof error !== 'object' || !('code' in error)) return null;
+    const code = (error as { code?: unknown }).code;
+    return typeof code === 'string' && /^[A-Z0-9_]{2,48}$/.test(code) ? code : null;
+  }
+
+  private toSafeClientError(error: unknown): NfeScClientError {
+    if (error instanceof NfeScClientError) return error;
+    const message = this.toErrorMessage(error);
+    if (/^Certificado A1 ativo nao encontrado$|^Certificado A1 vencido$|^Certificado fora do escopo do (?:cliente|estabelecimento)$/.test(message)) {
+      return new NfeScClientError('certificate', message);
+    }
+    if (/^OpenSSL nao encontrado para carregar o certificado A1$/.test(message)) {
+      return new NfeScClientError('certificate', message);
+    }
+    if (/^Nao foi possivel carregar certificado A1\./.test(message)) {
+      return new NfeScClientError('certificate', 'Nao foi possivel ler o certificado A1; confirme o arquivo e a senha.');
+    }
+    if (/^O servico SEF\/SC|^O ambiente|^O servico/.test(message)) {
+      return new NfeScClientError('configuration', message);
+    }
+    if (/^Resposta SOAP |^Resposta SEF\/SC |^Lote compactado |^Documento SEF\/SC /.test(message)) {
+      return new NfeScClientError('response', message);
+    }
+    return new NfeScClientError('internal', 'Falha ao preparar a consulta SEF/SC; o detalhe tecnico foi omitido por seguranca.');
   }
 }

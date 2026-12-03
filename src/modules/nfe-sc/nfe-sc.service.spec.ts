@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { NfeAmbiente, NfeSyncStatus } from '@prisma/client';
+import { NfeScClientError } from '../../integrations/nfe-sc/nfe-sc.types';
 import { NfeScService } from './nfe-sc.service';
 
 const validCpf = '52998224725';
@@ -42,6 +43,32 @@ describe('NfeScService', () => {
       clienteId: 'cliente-1', estabelecimentoId: 'estab-1', certificadoId: 'cert-1',
       ambiente: NfeAmbiente.producao, indAtor: 3, autorizacaoContabilistaConfirmada: false
     }, 'admin-1')).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('preserves safe certificate diagnostics and classifies certificate failures', async () => {
+    const lease = new Date(Date.now() + 60_000);
+    const prisma = {
+      nfeScSyncControle: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'control-1', clienteId: 'cliente-1', estabelecimentoId: 'estab-1', cnpjConsulta: validCpf,
+          certificadoId: 'cert-1', ambiente: NfeAmbiente.producao, indAtor: 3,
+          ultimoNsuConsultado: 0n, totalDocumentosBaixados: 0, status: NfeSyncStatus.processando,
+          proximaExecucao: lease
+        }),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 })
+      }
+    } as any;
+    const diagnostic = 'Nao foi possivel preparar o certificado A1 para autenticacao TLS; confirme o arquivo e a senha.';
+    const client = { download: jest.fn().mockRejectedValue(new NfeScClientError('certificate', diagnostic)) };
+    const service = new NfeScService(prisma, {} as any, client as any);
+    jest.spyOn(service as any, 'acquireRequestSlot').mockResolvedValue(jest.fn());
+    jest.spyOn(service as any, 'reserveRequestStart').mockResolvedValue(undefined);
+
+    await (service as any).processAllAvailableBatches('control-1', lease);
+
+    expect(prisma.nfeScSyncControle.updateMany).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ status: NfeSyncStatus.erro_certificado, ultimaMensagem: diagnostic })
+    }));
   });
 
   it('nao aplica a janela oficial a respostas simuladas e preserva a janela real ao pausar', async () => {

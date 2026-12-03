@@ -15,6 +15,15 @@ export type NfeScDownloadResult = {
   httpStatus: number;
 };
 
+export type NfeScClientErrorCategory = 'configuration' | 'certificate' | 'transport' | 'http' | 'response' | 'internal';
+
+export class NfeScClientError extends Error {
+  constructor(readonly category: NfeScClientErrorCategory, message: string) {
+    super(message);
+    this.name = 'NfeScClientError';
+  }
+}
+
 export interface NfeScClient {
   download(params: {
     clienteId: string;

@@ -22,6 +22,7 @@ O requisitante precisa ser contabilista e estar vinculado ao CPF/CNPJ consultado
 - O agendamento automatico e opt-in: mantenha `NFE_SC_AUTO_RUN_ENABLED=false` (padrao) para execucao manual; com `true`, somente controles criados e confirmados por administrador, ativos e vencidos entram na fila. Controles pausados ficam fora. O consumidor conserva leases, cursor independente, espera configurada e limites de requisicoes por processo.
 - A integracao nao envia manifestacao do destinatario e nao consulta certificado real durante a configuracao. O XML do certificado e a senha continuam usando o storage criptografado existente.
 - Logs nao registram CPF/CNPJ, certificado, chave, XML ou resposta SOAP. Mensagens de status redigem identificadores que possam aparecer em `xMotivo`.
+- Falhas do cliente real exibem categoria segura: transporte inclui codigo de rede/TLS quando disponivel, erro HTTP inclui status, e falha ao carregar o A1 aparece como erro de certificado. Detalhes tecnicos inesperados sao omitidos; senha, conteudo do certificado, CPF/CNPJ e resposta SOAP nao sao incluidos na mensagem.
 
 ## Endpoints
 

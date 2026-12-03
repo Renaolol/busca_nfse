@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { gzipSync } from 'node:zlib';
 import { request as httpsRequest } from 'node:https';
 import { RealNfeScClient } from '../real-nfe-sc.client';
+import { NfeScClientError } from '../nfe-sc.types';
 
 jest.mock('node:https', () => ({ request: jest.fn() }));
 
@@ -86,5 +87,39 @@ describe('RealNfeScClient', () => {
       ambiente: 'producao', ultimoNsu: 0n, indAtor: 3
     })).rejects.toThrow('Certificado fora do escopo do cliente');
     expect(requestMock).not.toHaveBeenCalled();
+  });
+
+  it('preserva codigo de transporte sem expor detalhes possivelmente sensiveis do erro', async () => {
+    const requestMock = httpsRequest as unknown as jest.Mock;
+    requestMock.mockImplementation(() => {
+      const request = new EventEmitter() as EventEmitter & { end: jest.Mock; destroy: jest.Mock };
+      request.end = jest.fn(() => {
+        const error = Object.assign(new Error('private certificate detail'), { code: 'ECONNRESET' });
+        process.nextTick(() => request.emit('error', error));
+      });
+      request.destroy = jest.fn((error?: Error) => { if (error) request.emit('error', error); });
+      return request;
+    });
+    const client = new RealNfeScClient(
+      { certificado: { findUnique: jest.fn().mockResolvedValue({
+        id: 'cert-1', clienteId: 'cliente-1', estabelecimentoId: 'estab-1', tipo: 'A1', ativo: true, validadeFim: null,
+        arquivoCriptografadoPath: 'protected/cert.pfx', senhaCriptografada: 'encrypted-password'
+      }) } } as never,
+      { getObject: jest.fn().mockResolvedValue(Buffer.from('encrypted-pfx')) } as never,
+      { decrypt: jest.fn((value: string) => Buffer.from(value === 'encrypted-pfx' ? 'fake-pfx' : 'fake-password')) } as never
+    );
+
+    const error = await client.download({
+      clienteId: 'cliente-1', estabelecimentoId: 'estab-1', cpfConsulta: '52998224725', certificadoId: 'cert-1',
+      ambiente: 'producao', ultimoNsu: 0n, indAtor: 3
+    }).catch((caught) => caught);
+
+    expect(error).toMatchObject({
+      name: 'NfeScClientError',
+      category: 'transport',
+      message: expect.stringContaining('ECONNRESET')
+    });
+    expect(error).toBeInstanceOf(NfeScClientError);
+    expect((error as Error).message).not.toContain('private certificate detail');
   });
 });
