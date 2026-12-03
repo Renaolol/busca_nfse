@@ -64,8 +64,10 @@ describe('RealNfeScClient', () => {
     expect(options).toMatchObject({ rejectUnauthorized: true, minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' });
     const requestOptions = requestMock.mock.calls[0][1] as Record<string, unknown>;
     expect(requestOptions).toMatchObject({ rejectUnauthorized: true, minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' });
+    expect((requestOptions.headers as Record<string, string>).SOAPAction).toBe('"http://www.satnfe.sef.sc.gov.br/ws/distribuicao-v2/NfeDownloadContab"');
     expect(requestMock.mock.calls[0][0]).toBe('https://satnfe.sef.sc.gov.br/ws/distribuicao/nfedownloadV2.asmx');
     const requestBody = (requestMock.mock.results[0].value as EventEmitter & { end: jest.Mock }).end.mock.calls;
+    expect(requestBody[0][0]).toContain('<NfeDownloadContab xmlns="http://www.satnfe.sef.sc.gov.br/ws/distribuicao-v2"><pXml><distNFeSC');
     expect(requestBody[0][0]).toContain('<CPF>52998224725</CPF>');
     expect(requestBody[0][0]).toContain('<ultNuNSU>7</ultNuNSU>');
     expect(requestBody[0][0]).toContain('<indAtor>1</indAtor>');

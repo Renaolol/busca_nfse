@@ -4,7 +4,9 @@ Esta integracao e separada da distribuicao nacional DF-e e do servico de NFC-e S
 
 ## Regras oficiais verificadas
 
-O boletim tecnico vigente publicado pela SEF/SC e a versao 2.02-1, atualizada em 31/08/2026. Ele especifica o Web Service `NfeDownload`, metodo `nfeDownloadContab`, endpoint de producao `https://satnfe.sef.sc.gov.br/ws/distribuicao/nfedownloadV2.asmx`, SOAP com autenticacao mutua ICP-Brasil e TLS 1.2. O servico e publicado somente em producao.
+O boletim tecnico vigente publicado pela SEF/SC e a versao 2.02-1, atualizada em 31/08/2026. Ele especifica o Web Service `NfeDownload`, metodo `NfeDownloadContab`, endpoint de producao `https://satnfe.sef.sc.gov.br/ws/distribuicao/nfedownloadV2.asmx`, SOAP com autenticacao mutua ICP-Brasil e TLS 1.2. O servico e publicado somente em producao.
+
+O envelope SOAP segue o WSDL publicado: a operacao e `NfeDownloadContab`, o conteudo vai dentro do parametro `pXml`, e o cabecalho `SOAPAction` usa `http://www.satnfe.sef.sc.gov.br/ws/distribuicao-v2/NfeDownloadContab`.
 
 O pedido envia CPF ou CNPJ consultado, `indXML=1`, `indAtor` (1 emitente, 2 destinatario, 3 emitente ou destinatario, 9 emitente e destinatario) e `ultNuNSU`. Para esta integracao o CPF e lido do estabelecimento cadastrado; nao e aceito um CPF arbitrario no corpo da API. O lote e compactado em GZIP, contem no maximo 50 documentos e pode trazer `nfeProc` ou `procEventoNFe`.
 
@@ -48,6 +50,7 @@ O cursor so avanca depois que o documento e validado pelo parser, persistido pel
 ## Referencias oficiais
 
 - [Pagina SEF/SC: Web service para Download de NFe](https://www.sef.sc.gov.br/saiba-mais/web-service-para-download-de-nfe)
+- [WSDL oficial do Web service](https://satnfe.sef.sc.gov.br/ws/distribuicao/nfedownloadV2.asmx?WSDL)
 - [Boletim tecnico SEF/SC v2.02-1 e schemas](https://www.sef.sc.gov.br/api/download?id=8611&mime=application%2Fx-zip-compressed&nomeArquivo=Boletim+Tecnico+com+a+Documenta%C3%A7%C3%A3o+do+Web+Service+-+Vers%C3%A3o+2.02-1.zip)
 - [Pagina SEF/SC: Web service para Download de NFCe](https://www.sef.sc.gov.br/saiba-mais/web-service-para-download-de-nfce)
 - [Pagina oficial de Notas Tecnicas NF-e, com NT 2014.002 v1.40](https://www.nfe.fazenda.gov.br/portal/consulta.aspx/listaConteudo.aspx?AspxAutoDetectCookieSupport=1&tipoConteudo=04BIflQt1aY%3D)

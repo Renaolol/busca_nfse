@@ -10,7 +10,7 @@ import { NfeScClient, NfeScClientError, NfeScDfe, NfeScDownloadResult } from './
 
 const NS = 'http://www.satnfe.sef.sc.gov.br/ws/distribuicao-v2';
 const URL = 'https://satnfe.sef.sc.gov.br/ws/distribuicao/nfedownloadV2.asmx';
-const ACTION = `${NS}/nfeDownloadContab`;
+const ACTION = `${NS}/NfeDownloadContab`;
 const MAX_RESPONSE_BYTES = 25 * 1024 * 1024;
 
 type PfxCredentials = { mode: 'pfx'; pfx: Buffer; passphrase: string };
@@ -42,7 +42,7 @@ export class RealNfeScClient implements NfeScClient {
     const pfx = this.crypto.decrypt(pfxPayload.toString('utf8').trim());
     const passphrase = this.crypto.decrypt(certificate.senhaCriptografada).toString('utf8');
     const requestXml = this.buildRequest(params.cpfConsulta, params.ultimoNsu, params.indAtor);
-    const envelope = `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><nfeDownloadContab xmlns="${NS}">${requestXml}</nfeDownloadContab></soap:Body></soap:Envelope>`;
+    const envelope = `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><NfeDownloadContab xmlns="${NS}"><pXml>${requestXml}</pXml></NfeDownloadContab></soap:Body></soap:Envelope>`;
 
     let response: { status: number; body: string };
     try {

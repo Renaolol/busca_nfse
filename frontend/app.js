@@ -133,6 +133,7 @@ const NFE_DOMINIO_ALL_CLIENTS_OPTION = '__all_clients__';
 let dashboardAutoRefreshTimer = null;
 let dashboardAutoRefreshRunning = false;
 let lastRenderedRouteKey = null;
+let nfeScCooldownRefreshTimer = null;
 let authRefreshPromise = null;
 let authInactivityTimer = null;
 let lastAuthInteractionAt = 0;
@@ -3568,6 +3569,7 @@ function renderPreservingScroll(selectors = []) {
 }
 
 function render() {
+  syncNfeScCooldownRefresh();
   if (!state.auth.initialized || !state.auth.user) {
     appRoot.innerHTML = renderUnauthenticatedShell();
     modalRoot.innerHTML = '';
@@ -3615,6 +3617,29 @@ function render() {
   if (scrollState) {
     restoreScrollState(scrollState);
   }
+}
+
+function syncNfeScCooldownRefresh() {
+  if (nfeScCooldownRefreshTimer) {
+    window.clearTimeout(nfeScCooldownRefreshTimer);
+    nfeScCooldownRefreshTimer = null;
+  }
+
+  if (!state.auth.user || state.route.name !== 'buscas-nfe') return;
+
+  const now = Date.now();
+  const nextCooldownEnd = (state.nfeScControls || [])
+    .filter((control) => control.status !== 'processando')
+    .map((control) => Date.parse(control.proximaExecucao || ''))
+    .filter((timestamp) => Number.isFinite(timestamp) && timestamp > now)
+    .sort((left, right) => left - right)[0];
+
+  if (!nextCooldownEnd) return;
+
+  nfeScCooldownRefreshTimer = window.setTimeout(() => {
+    nfeScCooldownRefreshTimer = null;
+    render();
+  }, Math.max(0, nextCooldownEnd - now + 50));
 }
 
 async function handleRouteAccess() {
