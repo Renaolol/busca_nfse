@@ -2,11 +2,11 @@
   "app": "notasync-gcont",
   "channel": "stable",
   "version": "0.1.3",
-  "publishedAt": "2026-12-02T12:13:44.2670777Z",
+  "publishedAt": "2026-12-03T12:41:09.1807532Z",
   "windows": {
     "packageUrl": "https://github.com/Renaolol/busca_nfse/releases/download/v0.1.3/notasync-0.1.3-windows.zip",
-    "sha256": "c883fece0aab5f3f66a55a150344d97cdd48323128ac35ae9c1025460da1e818",
-    "sizeBytes": 2830054
+    "sha256": "564506233c6cc00fb1f99865a4f572644ad604ba3100ea27fc3d9264fe065a67",
+    "sizeBytes": 2833384
   },
   "docker": {}
 }
