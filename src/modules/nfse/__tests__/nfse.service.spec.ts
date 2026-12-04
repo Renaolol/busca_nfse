@@ -1359,6 +1359,7 @@ describe('NfseService', () => {
         eventos: []
       }
     ]);
+    prisma.nfseDocumento.findMany.mockResolvedValueOnce([]);
     storage.getObject.mockResolvedValueOnce(
       Buffer.from(
         `<?xml version="1.0" encoding="utf-8"?>
@@ -1378,6 +1379,7 @@ describe('NfseService', () => {
             <IdentificacaoTomador><CpfCnpj><Cnpj>39857367000161</Cnpj></CpfCnpj></IdentificacaoTomador>
             <RazaoSocial>TRANSPORTES BARBIAN LTDA</RazaoSocial>
           </Tomador>
+          <Servico><Valores><ValorServicos>284.91</ValorServicos><DescontoIncondicionado>215.29</DescontoIncondicionado></Valores></Servico>
         </InfDeclaracaoPrestacaoServico>
       </DeclaracaoPrestacaoServico>
     </InfNfse>
@@ -1395,6 +1397,7 @@ describe('NfseService', () => {
 
     expect(result.items).toHaveLength(1);
     expect(result.items[0].razaoSocialPrestador).toBe('FRIEDRICH PREPARACAO DE DOCUMENTOS LTDA');
+    expect(result.items[0].valorDescontoIncondicionado).toBe('215.29');
   });
 
   it('retorna estatisticas agregadas do dashboard por cliente', async () => {

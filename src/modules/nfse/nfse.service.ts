@@ -2599,6 +2599,8 @@ export class NfseService {
         itemListaServico: this.preferCompleteServiceCode(parsed.itemListaServico, doc.itemListaServico),
         razaoSocialPrestador: doc.razaoSocialPrestador ?? parsed.razaoSocialPrestador ?? null,
         razaoSocialTomador: doc.razaoSocialTomador ?? parsed.razaoSocialTomador ?? null,
+        valorDescontoIncondicionado: parsed.valorDescontoIncondicionado ?? doc.valorDescontoIncondicionado ?? null,
+        valorDescontoCondicionado: parsed.valorDescontoCondicionado ?? doc.valorDescontoCondicionado ?? null,
         municipioTomador,
         municipioPrestacaoNome: municipioPrestacaoNomeEnriquecido ?? doc.municipioPrestacaoNome ?? parsed.municipioPrestacaoNome ?? null
       };

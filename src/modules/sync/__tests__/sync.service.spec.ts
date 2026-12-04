@@ -2,7 +2,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BadRequestException } from '@nestjs/common';
-import { Ambiente } from '@prisma/client';
+import { Ambiente, Prisma } from '@prisma/client';
 import { NfseAmbiente } from '../../../common/enums/nfse-ambiente.enum';
 import { NfseAdnClient } from '../../../integrations/nfse-adn/nfse-adn.types';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -379,6 +379,8 @@ describe('SyncService', () => {
       municipioPrestacaoNome: 'Mondai',
       localPrestacao: 'Caibi/SC',
       valorServico: '1720.00',
+      valorDescontoIncondicionado: '215.29',
+      valorDescontoCondicionado: '12.00',
       codigoServicoNacional: '170101',
       descricaoServico: 'consultoria'
     });
@@ -401,8 +403,14 @@ describe('SyncService', () => {
           status: 'autorizada',
           cnpjPrestador: '44454248000106',
           cnpjTomador: '06960810000176',
+          valorDescontoIncondicionado: new Prisma.Decimal('215.29'),
+          valorDescontoCondicionado: new Prisma.Decimal('12.00'),
           codigoServicoNacional: '170101',
           descricaoServico: 'consultoria'
+        }),
+        create: expect.objectContaining({
+          valorDescontoIncondicionado: new Prisma.Decimal('215.29'),
+          valorDescontoCondicionado: new Prisma.Decimal('12.00')
         })
       })
     );

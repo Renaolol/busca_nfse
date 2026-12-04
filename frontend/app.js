@@ -13368,7 +13368,7 @@ function renderXmlManualValueModal() {
     return '';
   }
 
-  const currentValue = Number(xml.valor ?? 0);
+  const currentValue = Number(xml.valorServicoBruto ?? xml.valor ?? 0);
   const inputValue = (Number.isFinite(currentValue) ? currentValue : 0).toFixed(2).replace('.', ',');
   const submitting = Boolean(state.modal.submitting);
   return `
@@ -13382,7 +13382,7 @@ function renderXmlManualValueModal() {
           <div class="modal-body">
             <div class="form-grid two">
               ${detailItem('Situacao fiscal', xmlFiscalStatusLabel(xml))}
-              ${detailItem('Valor atual', formatCurrency(xml.valor))}
+              ${detailItem('Valor atual', formatCurrency(xml.valorServicoBruto ?? xml.valor))}
             </div>
             <div style="margin-top:14px; padding:12px; border:1px solid var(--line); border-radius:10px; max-height:180px; overflow:auto; white-space:pre-wrap;">
               <strong style="display:block; margin-bottom:6px;">Descricao da nota</strong>
@@ -15367,7 +15367,9 @@ function renderXmlDetailsModal(xmlId) {
             ${detailItem('Data de emissao', formatDateTime(xml.dataEmissao))}
             ${detailItem('Prestador', xml.prestador)}
             ${detailItem('Tomador', xml.tomador)}
-            ${detailItem('Valor dos servicos', formatCurrency(xml.valor))}
+            ${detailItem('Valor dos servicos', formatCurrency(xml.valorServicoBruto ?? xml.valor))}
+            ${detailItem('Desconto incondicionado', formatCurrency(xml.valorDescontoIncondicionado))}
+            ${detailItem('Valor apos desconto', formatCurrency(xml.valor))}
             ${detailItem('ISS', formatCurrency(xml.iss))}
             ${detailItem('Municipio', xml.municipio)}
             ${detailItem('Codigo do servico prestado', xml.codigoServicoPrestado || '-')}
@@ -15533,7 +15535,9 @@ function renderXmlDetailsModalLegacyUnused(xmlId) {
             ${detailItem('Data de emissao', formatDateTime(xml.dataEmissao))}
             ${detailItem('Prestador', xml.prestador)}
             ${detailItem('Tomador', xml.tomador)}
-            ${detailItem('Valor dos servicos', formatCurrency(xml.valor))}
+            ${detailItem('Valor dos servicos', formatCurrency(xml.valorServicoBruto ?? xml.valor))}
+            ${detailItem('Desconto incondicionado', formatCurrency(xml.valorDescontoIncondicionado))}
+            ${detailItem('Valor apos desconto', formatCurrency(xml.valor))}
             ${detailItem('ISS', formatCurrency(xml.iss))}
             ${detailItem('Municipio', xml.municipio)}
             ${detailItem('Codigo do servico prestado', xml.codigoServicoPrestado || '-')}
@@ -15819,7 +15823,7 @@ function extractNfseServiceSummary(doc) {
   return {
     description: String(doc?.descricaoServico || '').trim(),
     serviceCode: String(doc?.codigoServicoPrestado || '').trim(),
-    serviceValue: toNumber(doc?.valor),
+    serviceValue: toNumber(doc?.valorServicoBruto ?? doc?.valor),
     issValue: toNumber(doc?.iss)
   };
 }
@@ -25727,6 +25731,14 @@ function buildXmlFilesFromApi(nfseDocs, clients, contextClienteId) {
       const statusFiscal = resolveNfseFiscalStatus(doc.status, dataCancelamento, cancelamentoEvento);
       const cancelada = normalizeSearchText(statusFiscal).includes('cancel');
       const codigoServicoPrestado = composeCodigoServicoPrestado(doc);
+      const valorServicoBruto = toNumber(doc.valorServicoManual ?? doc.valorServico);
+      const valorDescontoIncondicionado = toNumber(
+        doc.valorDescontoIncondicionado ?? doc.leituraFiscal?.valorDescontoIncondicionado
+      );
+      const valorLiquidoAposDesconto = Math.max(
+        0,
+        Math.round((valorServicoBruto - valorDescontoIncondicionado + Number.EPSILON) * 100) / 100
+      );
 
       let tipo = 'Emitida';
       if (clientCnpj && cnpjTomador === clientCnpj) {
@@ -25760,7 +25772,9 @@ function buildXmlFilesFromApi(nfseDocs, clients, contextClienteId) {
         ambiente: doc.ambiente || 'producao',
         dataEmissao: doc.dataEmissao || doc.createdAt || doc.updatedAt,
         dataDownload: doc.updatedAt || doc.createdAt || doc.dataEmissao,
-        valor: toNumber(doc.valorServicoManual ?? doc.valorServico),
+        valor: valorLiquidoAposDesconto,
+        valorServicoBruto,
+        valorDescontoIncondicionado,
         valorServicoOriginal: doc.valorServico == null ? null : toNumber(doc.valorServico),
         valorServicoManual: doc.valorServicoManual == null ? null : toNumber(doc.valorServicoManual),
         tipo,
@@ -28471,7 +28485,17 @@ async function submitXmlManualValueForm(form) {
 
     const applyOverride = (rows) =>
       rows.map((row) =>
-        row.apiNfseId === xml.apiNfseId ? { ...row, valor: valorServico, valorServicoManual: valorServico } : row
+        row.apiNfseId === xml.apiNfseId
+          ? {
+              ...row,
+              valor: Math.max(
+                0,
+                Math.round((valorServico - toNumber(row.valorDescontoIncondicionado) + Number.EPSILON) * 100) / 100
+              ),
+              valorServicoBruto: valorServico,
+              valorServicoManual: valorServico
+            }
+          : row
       );
     state.xmlFiles = applyOverride(state.xmlFiles);
     state.xmlSearch.results = applyOverride(state.xmlSearch.results);

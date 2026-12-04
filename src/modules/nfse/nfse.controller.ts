@@ -55,6 +55,13 @@ export class NfseController {
           type: 'array',
           items: {
             type: 'object',
+            properties: {
+              valorDescontoIncondicionado: {
+                type: 'string',
+                nullable: true,
+                description: 'Desconto incondicionado extraido do XML. A tela o deduz do valor bruto dos servicos na coluna Valor e no total somado.'
+              }
+            },
             additionalProperties: true
           }
         },
