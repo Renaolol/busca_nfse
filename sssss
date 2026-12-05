@@ -1,0 +1,68 @@
+[1mdiff --git a/frontend/app.js b/frontend/app.js[m
+[1mindex fb87e79..247c014 100644[m
+[1m--- a/frontend/app.js[m
+[1m+++ b/frontend/app.js[m
+[36m@@ -22,12 +22,14 @@[m [mconst appRoot = document.getElementById('app');[m
+ const modalRoot = document.getElementById('modalRoot');[m
+ const drawerRoot = document.getElementById('drawerRoot');[m
+ const toastRoot = document.getElementById('toastRoot');[m
+[31m-const API_TIMEOUT_MS = 20000;[m
+[32m+[m[32m// Chamadas usuais da interface nao devem manter o primeiro acesso bloqueado[m
+[32m+[m[32m// por ate 20 segundos quando a API estiver indisponivel.[m
+[32m+[m[32mconst API_TIMEOUT_MS = 3000;[m
+ const API_CACHE_TTL_MS = 30000;[m
+[31m-const INITIAL_LOADING_MIN_MS = 1200;[m
+[32m+[m[32mconst INITIAL_LOADING_MIN_MS = 500;[m
+ const SEARCH_PAGE_SIZE = 100;[m
+ const DASHBOARD_AUTO_REFRESH_INTERVAL_MS = 60000;[m
+[31m-const AUTH_IDLE_TIMEOUT_MS = 10 * 60 * 1000;[m
+[32m+[m[32mconst AUTH_IDLE_TIMEOUT_MS = 20 * 60 * 1000;[m
+ const AUTH_ACTIVE_REQUEST_WINDOW_MS = 30 * 1000;[m
+ const AUTH_ACTIVITY_PING_INTERVAL_MS = 60 * 1000;[m
+ const AUTH_STORAGE_KEY = 'gcont:auth:v1';[m
+[36m@@ -681,7 +683,7 @@[m [masync function initializeApp() {[m
+     return;[m
+   }[m
+ [m
+[31m-  await initializeData({ maxLoadingMs: 2500 });[m
+[32m+[m[32m  await initializeData({ maxLoadingMs: 1500 });[m
+ }[m
+ [m
+ async function initializeData(options = {}) {[m
+[36m@@ -782,12 +784,14 @@[m [mfunction hydrateFromMocks() {[m
+ async function hydrateFromApi(options = {}) {[m
+   const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;[m
+   onProgress?.('Validando usuario autenticado');[m
+[31m-  const me = await apiRequest('/auth/me');[m
+[31m-  if (!me?.user) {[m
+[31m-    throw new Error('Resposta inesperada em /auth/me');[m
+[32m+[m[32m  if (!state.auth.user) {[m
+[32m+[m[32m    const me = await apiRequest('/auth/me');[m
+[32m+[m[32m    if (!me?.user) {[m
+[32m+[m[32m      throw new Error('Resposta inesperada em /auth/me');[m
+[32m+[m[32m    }[m
+[32m+[m[32m    state.auth.user = me.user;[m
+[32m+[m[32m    persistAuthState();[m
+   }[m
+[31m-  state.auth.user = me.user;[m
+[31m-  persistAuthState();[m
+ [m
+   onProgress?.('Carregando clientes');[m
+   const apiClientsRaw = await apiRequest('/clientes');[m
+[36m@@ -10834,6 +10838,7 @@[m [mfunction renderCertificateFormModal() {[m
+                   <span class="certificate-file-button">Escolher arquivo</span>[m
+                   <span class="certificate-file-name">${escapeHtml(draft.fileName || 'Nenhum arquivo escolhido')}</span>[m
+                 </span>[m
+[32m+[m[32m                ${draft.fileName ? `<span class="row-sub">Selecionado: ${escapeHtml(draft.fileName)}</span>` : ''}[m
+               </label>[m
+               <label class="field">[m
+                 ${escapeHtml(passwordLabel)}[m
+[36m@@ -19900,7 +19905,7 @@[m [masync function submitAuthLoginForm(form) {[m
+     state.auth.authenticating = false;[m
+     state.dataSource = 'api';[m
+     pushToast(`Sessao iniciada para ${state.auth.user?.nome || state.auth.user?.username || username}.`, 'success');[m
+[31m-    void initializeData({ blocking: true, maxLoadingMs: 2500 });[m
+[32m+[m[32m    void initializeData({ blocking: true, maxLoadingMs: 1500 });[m
+   } catch (error) {[m
+     pushToast(`Falha no login: ${toErrorMessage(error)}`, 'error');[m
+   } finally {[m

@@ -1,194 +1,325 @@
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +30ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mStorageModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSharedModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +3ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDominioNfeModule dependencies initialized[39m[38;5;3m +1ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDanfeModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDocumentChecksModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mClientsModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mEstablishmentsModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCompareSpedModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfseAdnModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfseEmissorPublicoModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfeDistribuicaoModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCteConsultaModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAlertsModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCertificatesModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +12ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfseModule dependencies initialized[39m[38;5;3m +1ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCteModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSyncModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfeModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mJobsModule dependencies initialized[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +3ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/, GET} route[39m[38;5;3m +1ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuthController {/auth}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/login, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/refresh, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/logout, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/me, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/usuarios, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/usuarios, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/usuarios/:id, PATCH} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/usuarios/:id/reset-password, POST} route[39m[38;5;3m +1ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/sessoes, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/eventos-acesso, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/relatorio-tempo-acesso, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHealthController {/health}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/health, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAlertsController {/alertas}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/alertas, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/alertas/resolucoes, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/alertas/cte-desacordo/:eventId/resolucao, PUT} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/alertas/resolucoes/:alertId, PUT} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mNfseController {/nfse}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/dashboard-stats, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/auditoria-lacunas, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/leitura-fiscal, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/leitura-fiscal/exportar-dominio, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/numeracao-excecoes, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/numeracao-excecoes, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/numeracao-excecoes/:id, DELETE} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/contas-contabeis, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/contas-contabeis, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/contas-contabeis/:id, PATCH} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/contas-contabeis/:id, DELETE} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/dominio/codigo-empresa, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/:id/validacao-numeracao, POST} route[39m[38;5;3m +1ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/separadas, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/:id, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/:id/xml, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/:id/danfse, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/importar-xml, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/recuperar-por-chave, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/recuperar-por-dps, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/download-lote, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/reprocessar-xmls, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/reprocessar-danfses, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/eventos/sincronizar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mNfeController {/nfe}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/dashboard-stats, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/status, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/scheduler-status, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/:id, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/:id/xml, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/:id/danfe, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/download-lote, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/importar-xml, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/eventos/sincronizar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/importar-dominio, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/dominio/documentos/preview, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/dominio/xml, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/iniciar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/ativar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/ativar-todos, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/pausar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/scheduler-settings, PUT} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/xml-reader30/aliquotas-monofasico, GET} route[39m[38;5;3m +1ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/xml-reader30/aliquotas-monofasico, PUT} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/rodar-agora, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/rodar-agora-geral, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/download-por-chave/preview, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/download-por-chave/preview-global, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/download-por-chave/executar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/download-por-chave/executar-global, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/consultar-nsu, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/consultar-chave, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCteController {/cte}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/dashboard-stats, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/:id, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/:id/xml, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/consultar-chave, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/eventos/sincronizar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mDocumentChecksController {/conferencias-documentos}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/conferencias-documentos, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/conferencias-documentos/consulta, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/conferencias-documentos, PUT} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mClientsController {/clientes}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id, PATCH} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id/ativar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id/pausar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id/nfe/ativar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id/nfe/pausar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mEstablishmentsController {/}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/estabelecimentos, POST} route[39m[38;5;3m +1ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/estabelecimentos, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/estabelecimentos/:id, PATCH} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCertificatesController {/}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/certificados, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/certificados, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/ativar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/desativar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/desvincular, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/validar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id, PATCH} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/anotacoes, PATCH} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/download, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/senha, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id, DELETE} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCompareSpedController {/comparacoes-sped}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/comparacoes-sped, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/comparacoes-sped, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSyncController {/}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/sync/iniciar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/sync/pausar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/sync/retomar, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/sync/status, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/scheduler-status, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/scheduler-settings, PUT} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/rodar-agora, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/eventos/sincronizar-empresas, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/eventos/sincronizar-empresas/execucao, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/eventos/sincronizar-empresas/execucao/:executionId, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/reprocessar-nsus-passados, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/reprocessar-nsus-passados/execucao, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/reprocessar-nsus-passados/execucao/:executionId, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/testar-nsu, POST} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/logs, GET} route[39m[38;5;3m +1ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuditController {/auditoria}:[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auditoria, GET} route[39m[38;5;3m +0ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[NfeService] [39m[32mExecucao automatica de NF-e habilitada a cada 300000ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[NfeService] [39m[32mBusca noturna NF-e habilitada para 23:00 (UTC-3)[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[SyncService] [39m[32mExecucao automatica de sync habilitada a cada 30000ms[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[SyncService] [39m[32mBusca noturna habilitada para 18:00, 20:00, 22:00, 00:00, 02:00, 04:00, 06:00 (UTC-3)[39m
-[32m[Nest] 13416  - [39m14/09/2026, 15:26:45 [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +36ms[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:26:54 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:26:54 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 63 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:26:54 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 35 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:27:08 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mFalha ao reconciliar ambiente da NFS-e 42110092248013922000160000000000001726078569744108 antes da consulta de eventos: EMFILE: too many open files, open 'C:\Users\Administrador\Documents\GitHub\busca_nfse\storage\nfse\producao\48013922000160\2026\07\xml\42110092248013922000160000000000001726078569744108.xml'[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:27:20 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:27:20 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 35 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:27:20 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 63 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:27:34 [33m   WARN[39m [38;5;3m[ExpressAdapter] [39m[33mContent-Type doesn't match Reply body, you might need a custom ExceptionFilter for non-JSON responses[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:27:34 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mFalha ao reconciliar ambiente da NFS-e 42110092237240774000108000000000006126066434829861 antes da consulta de eventos: EMFILE: too many open files, open 'C:\Users\Administrador\Documents\GitHub\busca_nfse\storage\nfse\producao\37240774000108\2026\06\xml\42110092237240774000108000000000006126066434829861.xml'[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:30:33 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:30:33 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 35 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:30:33 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 63 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:30:47 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mFalha ao reconciliar ambiente da NFS-e 42043012281783912000189000000000008926090689256421 antes da consulta de eventos: EMFILE: too many open files, open 'C:\Users\Administrador\Documents\GitHub\busca_nfse\storage\nfse\producao\81783912000189\2026\09\xml\42043012281783912000189000000000008926090689256421.xml'[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:31:33 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:31:33 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 63 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:31:33 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 35 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:32:33 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:32:33 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 63 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:32:33 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 35 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:32:47 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mFalha ao reconciliar ambiente da NFS-e 42076502210413042000108000000000002026079640622914 antes da consulta de eventos: EMFILE: too many open files, open 'C:\Users\Administrador\Documents\GitHub\busca_nfse\storage\nfse\producao\10413042000108\2026\07\xml\42076502210413042000108000000000002026079640622914.xml'[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:33:25 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:33:25 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 63 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:33:25 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 35 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:34:33 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:34:33 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 63 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
-[33m[Nest] 13416  - [39m14/09/2026, 15:34:33 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 35 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+
+> nfse-collector@0.1.3 prisma:deploy
+> prisma migrate deploy
+
+Environment variables loaded from .env
+Prisma schema loaded from prisma\schema.prisma
+Datasource "db": PostgreSQL database "nfse_collector", schema "public" at "127.0.0.1:5432"
+
+46 migrations found in prisma/migrations
+
+
+No pending migrations to apply.
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPrismaModule dependencies initialized[39m[38;5;3m +27ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mStorageModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSharedModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +4ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDominioNfeModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDanfeModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDocumentChecksModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mClientsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCompareSpedModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mUpdatesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mEstablishmentsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSimplesNacionalModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfseAdnModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfseEmissorPublicoModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfeDistribuicaoModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCteConsultaModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAlertsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCertificatesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +11ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfeScModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfceScModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfseModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCteModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSyncModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNfeModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mJobsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAppController {/}:[39m[38;5;3m +2ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuthController {/auth}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/login, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/refresh, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/logout, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/me, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/usuarios, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/usuarios, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/usuarios/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/usuarios/:id/reset-password, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/sessoes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/eventos-acesso, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auth/relatorio-tempo-acesso, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHealthController {/health}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/health, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAlertsController {/alertas}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/alertas, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/alertas/resolucoes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/alertas/cte-desacordo/:eventId/resolucao, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/alertas/resolucoes/:alertId, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mNfseController {/nfse}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/dashboard-stats, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/auditoria-lacunas, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/leitura-fiscal, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/leitura-fiscal/exportar-dominio, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/numeracao-excecoes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/numeracao-excecoes, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/numeracao-excecoes/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/contas-contabeis, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/contas-contabeis, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/contas-contabeis/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/contas-contabeis/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/dominio/codigo-empresa, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/:id/validacao-numeracao, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/:id/valor-servico, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/separadas, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/:id/xml, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/:id/danfse, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/importar-xml, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/recuperar-por-chave, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/recuperar-por-dps, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/download-lote, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/reprocessar-xmls, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/reprocessar-danfses, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfse/eventos/sincronizar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mNfeController {/nfe}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/dashboard-stats, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/status, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/scheduler-status, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/:id/manifestacoes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/:id/manifestacoes/reconciliar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/:id/manifestacoes, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/automacao/configuracoes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/automacao/configuracoes, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/automacao/revogar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/automacao/pendencias, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/automacao/manifestacoes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/automacao/auditoria, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/cst-060-analysis, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/:id/xml, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/:id/danfe, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/download-lote, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/importar-xml, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/eventos/sincronizar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/importar-dominio, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/dominio/documentos/preview, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/dominio/xml, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/iniciar, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/ativar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/ativar-todos, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/pausar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/scheduler-settings, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/xml-reader30/aliquotas-monofasico, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/xml-reader30/aliquotas-monofasico, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/rodar-agora, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/rodar-agora-geral, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/rodar-sefaz-cpf, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/diagnostico-sefaz/status, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/diagnostico-sefaz/iniciar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/diagnostico-sefaz/encerrar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/diagnostico-sefaz/consultar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/download-por-chave/preview, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/download-por-chave/preview-global, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/download-por-chave/executar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/download-por-chave/executar-global, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/consultar-nsu, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe/sync/consultar-chave, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCteController {/cte}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/dashboard-stats, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/:id/xml, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/download-lote, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/consultar-chave, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/cte/eventos/sincronizar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mDocumentChecksController {/conferencias-documentos}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/conferencias-documentos, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/conferencias-documentos/consulta, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/conferencias-documentos, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mClientsController {/clientes}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id/ativar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id/pausar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id/nfe/ativar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:id/nfe/pausar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mEstablishmentsController {/}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/estabelecimentos/cep/:cep, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/estabelecimentos, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/estabelecimentos, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/estabelecimentos/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCertificatesController {/}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/certificados, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/certificados, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/ativar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/desativar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/desvincular, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/validar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/anotacoes, PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/download, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id/senha, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/certificados/:id, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCompareSpedController {/comparacoes-sped}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/comparacoes-sped, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/comparacoes-sped, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSyncController {/}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/sync/iniciar, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/sync/pausar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/sync/retomar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/clientes/:clienteId/sync/status, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/scheduler-status, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/scheduler-settings, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/rodar-agora, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/eventos/sincronizar-empresas, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/eventos/sincronizar-empresas/execucao, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/eventos/sincronizar-empresas/execucao/:executionId, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/reprocessar-nsus-passados, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/reprocessar-nsus-passados/preview, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/reprocessar-nsus-passados/execucao, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/reprocessar-nsus-passados/execucao/:executionId, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/testar-nsu, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/sync/logs, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mNfeScController {/nfe-sc}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe-sc/status, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe-sc/controles, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe-sc/documentos, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe-sc/controles, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe-sc/controles/:id/rodar-agora, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfe-sc/controles/:id/pausar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSimplesNacionalController {/simples-nacional}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/simples-nacional, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/simples-nacional/empresas, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/simples-nacional/empresas/:cnpj, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/simples-nacional/consultas, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/simples-nacional/importacoes, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/simples-nacional/empresas, DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mNfceScController {/nfce-sc}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfce-sc/controles, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfce-sc/controles/:id/diagnostico, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfce-sc/documentos, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfce-sc/armazenadas, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfce-sc/armazenadas/download-lote, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfce-sc/controles, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfce-sc/controles/:id/rodar-agora, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfce-sc/controles/:id/reprocessar-nsus, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/nfce-sc/controles/:id/pausar, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuditController {/auditoria}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/auditoria, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mUpdatesController {/atualizacoes}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/atualizacoes/relatorios, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/atualizacoes/relatorios/:id/pdf, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/atualizacoes/registros, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/atualizacoes/registros, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[NfeService] [39m[32mExecucao automatica de NF-e habilitada a cada 300000ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[NfeService] [39m[32mBusca noturna NF-e habilitada para 23:00 (UTC-3)[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[SyncService] [39m[32mExecucao automatica de sync habilitada a cada 30000ms[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:51 [32m    LOG[39m [38;5;3m[SyncService] [39m[32mBusca noturna habilitada para 18:00, 20:00, 22:00, 00:00, 02:00, 04:00, 06:00 (UTC-3)[39m
+[32m[Nest] 13192  - [39m05/12/2026, 08:47:52 [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +128ms[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:47:57 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:47:57 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:47:57 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18780
+ALERTAS DEBUG - nfeRows: 29786
+ALERTAS DEBUG - cteAlerts: 56
+ALERTAS DEBUG - nfseAlerts: 1621
+ALERTAS DEBUG - nfeAddressAlerts: 39
+[33m[Nest] 13192  - [39m05/12/2026, 08:49:53 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:49:53 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:49:54 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18781
+ALERTAS DEBUG - nfeRows: 29822
+[33m[Nest] 13192  - [39m05/12/2026, 08:50:13 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mFalha ao reconciliar ambiente da NFS-e 42110092213933345000140000000000001426110605575667 antes da consulta de eventos: EMFILE: too many open files, open 'C:\Users\Administrador\Documents\GitHub\busca_nfse\storage\nfse\producao\13933345000140\2026\11\xml\42110092213933345000140000000000001426110605575667.xml'[39m
+ALERTAS DEBUG - cteAlerts: 56
+ALERTAS DEBUG - nfseAlerts: 1621
+ALERTAS DEBUG - nfeAddressAlerts: 39
+[33m[Nest] 13192  - [39m05/12/2026, 08:54:55 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:54:55 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:54:55 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18781
+ALERTAS DEBUG - nfeRows: 29838
+[33m[Nest] 13192  - [39m05/12/2026, 08:55:14 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mFalha ao reconciliar ambiente da NFS-e 42110092223743325000160000000000024726090070802264 antes da consulta de eventos: EMFILE: too many open files, open 'C:\Users\Administrador\Documents\GitHub\busca_nfse\storage\nfse\producao\23743325000160\2026\09\xml\42110092223743325000160000000000024726090070802264.xml'[39m
+ALERTAS DEBUG - cteAlerts: 56
+ALERTAS DEBUG - nfseAlerts: 1621
+ALERTAS DEBUG - nfeAddressAlerts: 39
+[33m[Nest] 13192  - [39m05/12/2026, 08:56:21 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:56:21 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:56:21 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18781
+ALERTAS DEBUG - nfeRows: 29838
+[33m[Nest] 13192  - [39m05/12/2026, 08:56:40 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mFalha ao reconciliar ambiente da NFS-e 42150752230301904000118000000000001126101723299912 antes da consulta de eventos: EMFILE: too many open files, open 'C:\Users\Administrador\Documents\GitHub\busca_nfse\storage\nfse\producao\30301904000118\2026\10\xml\42150752230301904000118000000000001126101723299912.xml'[39m
+ALERTAS DEBUG - cteAlerts: 56
+ALERTAS DEBUG - nfseAlerts: 1621
+ALERTAS DEBUG - nfeAddressAlerts: 39
+[33m[Nest] 13192  - [39m05/12/2026, 08:57:21 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:57:21 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:57:21 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18781
+ALERTAS DEBUG - nfeRows: 29838
+[33m[Nest] 13192  - [39m05/12/2026, 08:57:40 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mFalha ao reconciliar ambiente da NFS-e 42110092210652054000195000000000083126096046272521 antes da consulta de eventos: EMFILE: too many open files, open 'C:\Users\Administrador\Documents\GitHub\busca_nfse\storage\nfse\producao\10652054000195\2026\09\xml\42110092210652054000195000000000083126096046272521.xml'[39m
+ALERTAS DEBUG - cteAlerts: 56
+ALERTAS DEBUG - nfseAlerts: 1621
+ALERTAS DEBUG - nfeAddressAlerts: 39
+[33m[Nest] 13192  - [39m05/12/2026, 08:58:21 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:58:21 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:58:21 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18781
+ALERTAS DEBUG - nfeRows: 29848
+ALERTAS DEBUG - cteAlerts: 56
+ALERTAS DEBUG - nfseAlerts: 1621
+ALERTAS DEBUG - nfeAddressAlerts: 39
+[33m[Nest] 13192  - [39m05/12/2026, 08:59:21 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:59:21 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 08:59:21 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18781
+ALERTAS DEBUG - nfeRows: 29848
+ALERTAS DEBUG - cteAlerts: 56
+ALERTAS DEBUG - nfseAlerts: 1621
+ALERTAS DEBUG - nfeAddressAlerts: 39
+[33m[Nest] 13192  - [39m05/12/2026, 09:00:21 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 09:00:21 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 09:00:21 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18781
+ALERTAS DEBUG - nfeRows: 29848
+ALERTAS DEBUG - cteAlerts: 56
+ALERTAS DEBUG - nfseAlerts: 1621
+ALERTAS DEBUG - nfeAddressAlerts: 39
+[33m[Nest] 13192  - [39m05/12/2026, 09:01:21 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 09:01:21 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 09:01:21 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18781
+ALERTAS DEBUG - nfeRows: 29848
+[33m[Nest] 13192  - [39m05/12/2026, 09:01:40 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mFalha ao reconciliar ambiente da NFS-e 42110092225268518000131000000000019326108958271525 antes da consulta de eventos: EMFILE: too many open files, open 'C:\Users\Administrador\Documents\GitHub\busca_nfse\storage\nfse\producao\25268518000131\2026\10\xml\42110092225268518000131000000000019326108958271525.xml'[39m
+ALERTAS DEBUG - cteAlerts: 56
+ALERTAS DEBUG - nfseAlerts: 1621
+ALERTAS DEBUG - nfeAddressAlerts: 39
+[33m[Nest] 13192  - [39m05/12/2026, 09:02:21 [33m   WARN[39m [38;5;3m[NfseService] [39m[33mListagem de NFS-e ocultou 4 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 09:02:21 [33m   WARN[39m [38;5;3m[CteService] [39m[33mListagem de CT-e ocultou 37 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+[33m[Nest] 13192  - [39m05/12/2026, 09:02:21 [33m   WARN[39m [38;5;3m[NfeService] [39m[33mListagem de NF-e ocultou 54 duplicata(s) legada(s) por ambiente + chave_acesso.[39m
+ALERTAS DEBUG - cteRows: 56
+ALERTAS DEBUG - nfseRows: 18781
+ALERTAS DEBUG - nfeRows: 29848
+Deseja finalizar o arquivo em lotes (S/N)? 
