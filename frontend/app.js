@@ -16049,7 +16049,6 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
               <th style="padding:8px 10px; border-bottom:1px solid var(--line);">Municipio</th>
               <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">Notas</th>
               <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">Valor servico</th>
-              <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">Valor liquido</th>
               <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">ISS retido</th>
             </tr>
           </thead>
@@ -16061,7 +16060,6 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
                     <td style="padding:8px 10px;">${escapeHtml(item.municipio)}</td>
                     <td style="padding:8px 10px; text-align:right;">${escapeHtml(String(item.quantidadeNotas || 0))}</td>
                     <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatOptionalCurrency(item.valorServicoTotal))}</td>
-                    <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatOptionalCurrency(item.valorLiquidoTotal))}</td>
                     <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatIssRetido(item.valorIssRetidoRealTotal))}</td>
                   </tr>
                 `
@@ -16073,7 +16071,6 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
               <td style="padding:8px 10px;">Total (${escapeHtml(String(items.length))} municipio${items.length > 1 ? 's' : ''})</td>
               <td style="padding:8px 10px; text-align:right;">${escapeHtml(String(totalNotas))}</td>
               <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatOptionalCurrency(totalValorServico))}</td>
-              <td style="padding:8px 10px;"></td>
               <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatIssRetido(totalIssRetido))}</td>
             </tr>
           </tfoot>
