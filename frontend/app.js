@@ -16036,6 +16036,8 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
 
   const totalNotas = items.reduce((acc, item) => acc + Number(item.quantidadeNotas || 0), 0);
   const totalValorServico = items.reduce((acc, item) => acc + Number(item.valorServicoTotal || 0), 0);
+  const totalIssRetido = items.reduce((acc, item) => acc + Number(item.valorIssRetidoRealTotal || 0), 0);
+  const formatIssRetido = (value) => (Number(value || 0) > 0 ? formatOptionalCurrency(value) : '-');
 
   return `
     <div class="card" style="padding:14px; border:1px solid var(--line); border-radius:14px;">
@@ -16048,7 +16050,7 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
               <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">Notas</th>
               <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">Valor servico</th>
               <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">Valor liquido</th>
-              <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">ISS</th>
+              <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">ISS retido</th>
             </tr>
           </thead>
           <tbody>
@@ -16060,7 +16062,7 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
                     <td style="padding:8px 10px; text-align:right;">${escapeHtml(String(item.quantidadeNotas || 0))}</td>
                     <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatOptionalCurrency(item.valorServicoTotal))}</td>
                     <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatOptionalCurrency(item.valorLiquidoTotal))}</td>
-                    <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatOptionalCurrency(item.valorIssTotal))}</td>
+                    <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatIssRetido(item.valorIssRetidoRealTotal))}</td>
                   </tr>
                 `
               )
@@ -16072,7 +16074,7 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
               <td style="padding:8px 10px; text-align:right;">${escapeHtml(String(totalNotas))}</td>
               <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatOptionalCurrency(totalValorServico))}</td>
               <td style="padding:8px 10px;"></td>
-              <td style="padding:8px 10px;"></td>
+              <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatIssRetido(totalIssRetido))}</td>
             </tr>
           </tfoot>
         </table>
@@ -23805,7 +23807,8 @@ function normalizeNfseFiscalReaderResponse(payload) {
           quantidadeNotas: Number(item?.quantidadeNotas || 0),
           valorServicoTotal: Number(item?.valorServicoTotal || 0),
           valorLiquidoTotal: Number(item?.valorLiquidoTotal || 0),
-          valorIssTotal: Number(item?.valorIssTotal || 0)
+          valorIssTotal: Number(item?.valorIssTotal || 0),
+          valorIssRetidoRealTotal: item?.valorIssRetidoRealTotal == null ? null : Number(item.valorIssRetidoRealTotal)
         }))
       : [];
   const resumoPorMunicipio = {

@@ -425,10 +425,18 @@ export class NfseService {
     valorServicoTotal: number;
     valorLiquidoTotal: number;
     valorIssTotal: number;
+    valorIssRetidoRealTotal?: number;
   }> {
     const acumulado = new Map<
       string,
-      { municipio: string; quantidadeNotas: number; valorServicoTotal: number; valorLiquidoTotal: number; valorIssTotal: number }
+      {
+        municipio: string;
+        quantidadeNotas: number;
+        valorServicoTotal: number;
+        valorLiquidoTotal: number;
+        valorIssTotal: number;
+        valorIssRetidoRealTotal?: number;
+      }
     >();
 
     for (const row of rows) {
@@ -452,16 +460,26 @@ export class NfseService {
       atual.valorServicoTotal += this.toNumber(row.valorServico as string | undefined) ?? 0;
       atual.valorLiquidoTotal += this.toNumber(row.valorLiquidoNfse as string | undefined) ?? 0;
       atual.valorIssTotal += this.toNumber(row.valorIss as string | undefined) ?? 0;
+      const valorIssRetidoReal = this.toNumber(row.valorIssRetidoReal as string | undefined);
+      if (valorIssRetidoReal !== undefined && valorIssRetidoReal > 0) {
+        atual.valorIssRetidoRealTotal = (atual.valorIssRetidoRealTotal ?? 0) + valorIssRetidoReal;
+      }
       acumulado.set(municipio, atual);
     }
 
     return Array.from(acumulado.values())
-      .map((item) => ({
-        ...item,
-        valorServicoTotal: this.roundTo2(item.valorServicoTotal),
-        valorLiquidoTotal: this.roundTo2(item.valorLiquidoTotal),
-        valorIssTotal: this.roundTo2(item.valorIssTotal)
-      }))
+      .map((item) => {
+        const resumo = {
+          ...item,
+          valorServicoTotal: this.roundTo2(item.valorServicoTotal),
+          valorLiquidoTotal: this.roundTo2(item.valorLiquidoTotal),
+          valorIssTotal: this.roundTo2(item.valorIssTotal)
+        };
+        if (item.valorIssRetidoRealTotal !== undefined) {
+          resumo.valorIssRetidoRealTotal = this.roundTo2(item.valorIssRetidoRealTotal);
+        }
+        return resumo;
+      })
       .sort((first, second) => second.valorServicoTotal - first.valorServicoTotal);
   }
 

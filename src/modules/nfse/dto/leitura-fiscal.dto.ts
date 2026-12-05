@@ -196,6 +196,9 @@ export class NfseLeituraFiscalResumoMunicipioDto {
 
   @ApiProperty()
   valorIssTotal!: number;
+
+  @ApiPropertyOptional({ description: 'Valor de ISS efetivamente retido somado por municipio; omitido quando nao houver retencao.' })
+  valorIssRetidoRealTotal?: number;
 }
 
 export class NfseLeituraFiscalResumoPorMunicipioDto {
