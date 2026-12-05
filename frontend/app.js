@@ -16043,13 +16043,19 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
     <div class="card" style="padding:14px; border:1px solid var(--line); border-radius:14px;">
       <h4 class="card-title" style="margin-bottom:8px;">${escapeHtml(titulo)}</h4>
       <div style="overflow:auto; max-height:320px; border:1px solid var(--line); border-radius:10px;">
-        <table style="width:100%; border-collapse:collapse; font-size:13px;">
+        <table style="width:100%; min-width:0; table-layout:fixed; border-collapse:collapse; font-size:12px;">
+          <colgroup>
+            <col style="width:38%;" />
+            <col style="width:12%;" />
+            <col style="width:25%;" />
+            <col style="width:25%;" />
+          </colgroup>
           <thead>
             <tr style="background:var(--surface-alt); text-align:left;">
-              <th style="padding:8px 10px; border-bottom:1px solid var(--line);">Municipio</th>
-              <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">Notas</th>
-              <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">Valor servico</th>
-              <th style="padding:8px 10px; border-bottom:1px solid var(--line); text-align:right;">ISS retido</th>
+              <th style="padding:6px 6px; border-bottom:1px solid var(--line);">Municipio</th>
+              <th style="padding:6px 6px; border-bottom:1px solid var(--line); text-align:right;">Notas</th>
+              <th style="padding:6px 6px; border-bottom:1px solid var(--line); text-align:right;">Valor servico</th>
+              <th style="padding:6px 6px; border-bottom:1px solid var(--line); text-align:right;">ISS retido</th>
             </tr>
           </thead>
           <tbody>
@@ -16057,10 +16063,10 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
               .map(
                 (item) => `
                   <tr style="border-bottom:1px solid var(--line);">
-                    <td style="padding:8px 10px;">${escapeHtml(item.municipio)}</td>
-                    <td style="padding:8px 10px; text-align:right;">${escapeHtml(String(item.quantidadeNotas || 0))}</td>
-                    <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatOptionalCurrency(item.valorServicoTotal))}</td>
-                    <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatIssRetido(item.valorIssRetidoRealTotal))}</td>
+                    <td style="padding:6px 6px;">${escapeHtml(item.municipio)}</td>
+                    <td style="padding:6px 6px; text-align:right;">${escapeHtml(String(item.quantidadeNotas || 0))}</td>
+                    <td style="padding:6px 6px; text-align:right;">${escapeHtml(formatOptionalCurrency(item.valorServicoTotal))}</td>
+                    <td style="padding:6px 6px; text-align:right;">${escapeHtml(formatIssRetido(item.valorIssRetidoRealTotal))}</td>
                   </tr>
                 `
               )
@@ -16068,10 +16074,10 @@ function renderNfseFiscalReaderResumoMunicipioTable(titulo, linhas) {
           </tbody>
           <tfoot>
             <tr style="background:var(--surface-alt); font-weight:600;">
-              <td style="padding:8px 10px;">Total (${escapeHtml(String(items.length))} municipio${items.length > 1 ? 's' : ''})</td>
-              <td style="padding:8px 10px; text-align:right;">${escapeHtml(String(totalNotas))}</td>
-              <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatOptionalCurrency(totalValorServico))}</td>
-              <td style="padding:8px 10px; text-align:right;">${escapeHtml(formatIssRetido(totalIssRetido))}</td>
+              <td style="padding:6px 6px;">Total (${escapeHtml(String(items.length))} municipio${items.length > 1 ? 's' : ''})</td>
+              <td style="padding:6px 6px; text-align:right;">${escapeHtml(String(totalNotas))}</td>
+              <td style="padding:6px 6px; text-align:right;">${escapeHtml(formatOptionalCurrency(totalValorServico))}</td>
+              <td style="padding:6px 6px; text-align:right;">${escapeHtml(formatIssRetido(totalIssRetido))}</td>
             </tr>
           </tfoot>
         </table>
