@@ -4638,6 +4638,119 @@ tbody tr.cert-row-a-vencer:hover {
   gap: 16px;
 }
 
+.nfe-automation-bulk-card {
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-alt);
+}
+
+.nfe-automation-bulk-heading,
+.nfe-automation-bulk-list-header,
+.nfe-automation-bulk-row,
+.nfe-automation-bulk-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nfe-automation-bulk-heading {
+  margin-bottom: 8px;
+}
+
+.nfe-automation-bulk-status {
+  margin: 0 0 12px;
+}
+
+.nfe-automation-bulk-list {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.nfe-automation-bulk-list-header {
+  min-height: 48px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.nfe-automation-bulk-list-header label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+}
+
+.nfe-automation-bulk-rows {
+  max-height: 320px;
+  overflow: auto;
+}
+
+.nfe-automation-bulk-row {
+  justify-content: flex-start;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.nfe-automation-bulk-row:last-child {
+  border-bottom: 0;
+}
+
+.nfe-automation-bulk-row > input,
+.nfe-automation-bulk-list-header input {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+}
+
+.nfe-automation-bulk-row-main {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 3px;
+}
+
+.nfe-automation-bulk-row-main strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nfe-automation-bulk-row-main small {
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+}
+
+.nfe-automation-bulk-consent {
+  margin: 14px 0 8px;
+  align-items: flex-start;
+}
+
+.nfe-automation-bulk-warning {
+  margin: 8px 0 14px;
+  line-height: 1.5;
+}
+
+.nfe-automation-bulk-actions {
+  justify-content: flex-end;
+}
+
+.nfe-automation-bulk-actions [data-nfe-automation-bulk-progress] {
+  flex: 1 1 auto;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
 .nfe-search-subnav {
   position: sticky;
   top: 0;
@@ -4826,6 +4939,33 @@ tbody tr.cert-row-a-vencer:hover {
 }
 
 @media (max-width: 640px) {
+  .nfe-automation-bulk-heading,
+  .nfe-automation-bulk-list-header,
+  .nfe-automation-bulk-row,
+  .nfe-automation-bulk-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .nfe-automation-bulk-heading > .btn,
+  .nfe-automation-bulk-actions > .btn {
+    width: 100%;
+  }
+
+  .nfe-automation-bulk-row {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .nfe-automation-bulk-row > .chip {
+    grid-column: 2;
+  }
+
+  .nfe-automation-bulk-actions {
+    display: flex;
+  }
+
   .nfe-search-subnav {
     gap: 6px;
     padding: 6px;

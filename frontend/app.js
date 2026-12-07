@@ -419,7 +419,11 @@ const state = {
     loading: false,
     loadedScopeKey: '',
     requestId: 0,
-    error: ''
+    bulkSettings: [],
+    bulkLoading: false,
+    bulkLoaded: false,
+    bulkRequestId: 0,
+    bulkError: ''
   },
   nfceScControls: [],
   nfceScDocuments: [],
@@ -1798,6 +1802,10 @@ function onDocumentClick(event) {
       void loadNfeAutomationData();
       return;
     }
+    case 'nfe-automation-bulk-refresh': {
+      void loadNfeAutomationBulkData();
+      return;
+    }
     case 'nfe-automation-revoke': {
       const clientId = actionNode.getAttribute('data-client-id') || '';
       const estabelecimentoId = actionNode.getAttribute('data-establishment-id') || '';
@@ -2808,6 +2816,11 @@ function onDocumentSubmit(event) {
       void submitNfeAutomationSettingsForm(target);
       return;
     }
+    case 'nfeAutomationBulkForm': {
+      event.preventDefault();
+      void submitNfeAutomationBulkForm(target);
+      return;
+    }
     case 'nfeRetryIndeterminateScienceForm': {
       event.preventDefault();
       void submitNfeRetryIndeterminateScienceForm(target);
@@ -3098,6 +3111,36 @@ function onDocumentChange(event) {
     if (submitButton) {
       submitButton.disabled = selectedCount === 0;
       submitButton.textContent = `Aplicar a ${selectedCount} NFS-e`;
+    }
+    return;
+  }
+
+  const nfeAutomationBulkAction = target.getAttribute('data-action');
+  if (
+    target instanceof HTMLInputElement &&
+    (nfeAutomationBulkAction === 'nfe-automation-bulk-select-all' ||
+      nfeAutomationBulkAction === 'nfe-automation-bulk-select-control')
+  ) {
+    const form = target.closest('#nfeAutomationBulkForm');
+    if (!form) return;
+    const controls = Array.from(form.querySelectorAll('input[name="controleIds"]'));
+    if (nfeAutomationBulkAction === 'nfe-automation-bulk-select-all') {
+      controls.forEach((input) => { input.checked = target.checked; });
+    }
+    const selectedCount = controls.filter((input) => input.checked).length;
+    const selectAll = form.querySelector('[data-action="nfe-automation-bulk-select-all"]');
+    if (selectAll) {
+      selectAll.checked = controls.length > 0 && selectedCount === controls.length;
+      selectAll.indeterminate = selectedCount > 0 && selectedCount < controls.length;
+    }
+    const selectedCountLabel = form.querySelector('[data-nfe-automation-bulk-count]');
+    if (selectedCountLabel) {
+      selectedCountLabel.textContent = `${selectedCount} escopo(s) selecionado(s)`;
+    }
+    const submitButton = form.querySelector('[data-nfe-automation-bulk-submit]');
+    if (submitButton) {
+      submitButton.disabled = selectedCount === 0;
+      submitButton.textContent = `Ativar e enfileirar ${selectedCount} escopo(s)`;
     }
     return;
   }
@@ -6618,8 +6661,51 @@ function getNfeAutomationControls() {
     .sort((a, b) => `${a.cliente}|${a.estabelecimento}|${a.ambiente}`.localeCompare(`${b.cliente}|${b.estabelecimento}|${b.ambiente}`));
 }
 
+function getNfeAutomationCpfControls() {
+  return getNfeAutomationControls().filter((control) => normalizeDigits(control.cnpjConsulta || '').length === 11);
+}
+
 function renderNfeAutomationPanel() {
   const controls = getNfeAutomationControls();
+  const cpfControls = getNfeAutomationCpfControls();
+  const bulkSelectionEnabled = state.nfeAutomation.bulkLoaded && !state.nfeAutomation.bulkLoading;
+  const bulkSettingsByScope = new Map(state.nfeAutomation.bulkSettings.map((item) => [
+    `${item.clienteId}|${item.estabelecimentoId}|${item.ambiente}`,
+    item
+  ]));
+  const bulkControlRows = cpfControls.length
+    ? cpfControls.map((control) => {
+      const scopeKey = `${control.clientId}|${control.estabelecimentoId}|${control.ambiente}`;
+      const setting = bulkSettingsByScope.get(scopeKey);
+      const authorized = Boolean(setting?.autorizacaoAtiva && setting?.cienciaAutomatica);
+      const recovering = Boolean(setting?.recuperacaoXmlAutomatica);
+      const currentStatus = !state.nfeAutomation.bulkLoaded || (state.nfeAutomation.bulkError && !setting)
+        ? 'Estado não carregado'
+        : authorized && recovering
+          ? 'Ciência e recuperação ativas'
+          : authorized
+            ? 'Ciência ativa; recuperação desligada'
+            : 'Ciência desligada';
+      const statusTone = authorized && recovering ? 'success' : authorized ? 'warning' : 'neutral';
+      return `
+        <label class="nfe-automation-bulk-row">
+          <input type="checkbox" name="controleIds" value="${escapeHtml(control.id)}" data-action="nfe-automation-bulk-select-control" ${bulkSelectionEnabled ? '' : 'disabled'} />
+          <span class="nfe-automation-bulk-row-main">
+            <strong>${escapeHtml(control.cliente)} · ${escapeHtml(control.estabelecimento)}</strong>
+            <small>CPF ${escapeHtml(formatCpfCnpj(control.cnpjConsulta))} · ${escapeHtml(mapNfeAmbienteLabel(control.ambiente))} · Rotina ${escapeHtml(control.status || 'sem status')}</small>
+          </span>
+          ${statusBadge(currentStatus, statusTone)}
+        </label>
+      `;
+    }).join('')
+    : '<div class="table-state">Nenhum controle de NF-e por CPF foi encontrado.</div>';
+  const bulkStatusText = state.nfeAutomation.bulkLoading
+    ? 'Consultando autorizações dos escopos CPF…'
+    : state.nfeAutomation.bulkError
+      ? state.nfeAutomation.bulkError
+      : state.nfeAutomation.bulkLoaded
+        ? `Estado consultado para ${state.nfeAutomation.bulkSettings.length} escopo(s).`
+        : 'Carregue as autorizações atuais para revisar os escopos antes de selecionar.';
   const selectedControl = controls.find((control) => control.id === state.nfeAutomation.controlId) || null;
   const scopeKey = selectedControl ? `${selectedControl.estabelecimentoId}|${selectedControl.ambiente}` : '';
   const loaded = Boolean(scopeKey && state.nfeAutomation.loadedScopeKey === scopeKey);
@@ -6698,6 +6784,37 @@ function renderNfeAutomationPanel() {
   }
 
   return `
+    <section class="nfe-automation-bulk-card" aria-label="Recuperação de XML de produtores CPF">
+      <div class="nfe-automation-bulk-heading">
+        <div>
+          <h3 class="card-title">Recuperar notas recebidas de produtores CPF</h3>
+          <p class="card-subtitle">Selecione os produtores e ambientes. O sistema enfileira os resumos existentes e acompanha os próximos documentos.</p>
+        </div>
+        <button class="btn secondary" type="button" data-action="nfe-automation-bulk-refresh" ${state.nfeAutomation.bulkLoading ? 'disabled' : ''}>${state.nfeAutomation.bulkLoading ? 'Consultando…' : 'Atualizar autorizações'}</button>
+      </div>
+      <p class="card-subtitle nfe-automation-bulk-status" role="status">${escapeHtml(bulkStatusText)}</p>
+      <form id="nfeAutomationBulkForm">
+        <div class="nfe-automation-bulk-list">
+          <div class="nfe-automation-bulk-list-header">
+            <label>
+              <input type="checkbox" data-action="nfe-automation-bulk-select-all" ${bulkSelectionEnabled && cpfControls.length ? '' : 'disabled'} />
+              <strong>Selecionar todos os escopos CPF (${cpfControls.length})</strong>
+            </label>
+            <span data-nfe-automation-bulk-count>0 escopo(s) selecionado(s)</span>
+          </div>
+          <div class="nfe-automation-bulk-rows">${bulkControlRows}</div>
+        </div>
+        <label class="field field-inline nfe-automation-bulk-consent">
+          <input name="confirmacaoExpressa" type="checkbox" />
+          Autorizo expressamente o envio automático de Ciência da Operação para os escopos selecionados, incluindo resumos atuais e futuros, até revogar a autorização.
+        </label>
+        <p class="card-subtitle nfe-automation-bulk-warning">Ciência envia um evento fiscal à SEFAZ, não confirma o recebimento e não pode ser desfeita após o envio. Notas fora do prazo de 10 dias, com manifestação conclusiva ou sem certificado compatível não terão XML recuperado por este fluxo. A rotina de busca NF-e precisa estar ativa; a fila é processada gradualmente, até 3 notas por ciclo automático.</p>
+        <div class="stack-actions nfe-automation-bulk-actions">
+          <span data-nfe-automation-bulk-progress role="status"></span>
+          <button class="btn primary" type="submit" data-nfe-automation-bulk-submit disabled>Ativar e enfileirar 0 escopo(s)</button>
+        </div>
+      </form>
+    </section>
     <div class="form-grid">
       <label class="field" style="grid-column:span 2;">
         Controle por estabelecimento e ambiente
@@ -6754,6 +6871,135 @@ async function loadNfeAutomationData(controlId = state.nfeAutomation.controlId) 
     };
   }
   renderPreservingScroll();
+}
+
+async function loadNfeAutomationBulkData() {
+  const requestId = state.nfeAutomation.bulkRequestId + 1;
+  const clientIds = [...new Set(getNfeAutomationCpfControls().map((control) => control.clientId).filter(Boolean))];
+  state.nfeAutomation = {
+    ...state.nfeAutomation,
+    bulkRequestId: requestId,
+    bulkSettings: [],
+    bulkLoading: true,
+    bulkLoaded: false,
+    bulkError: ''
+  };
+  renderPreservingScroll();
+
+  const settings = [];
+  const failures = [];
+  for (let index = 0; index < clientIds.length; index += 1) {
+    if (state.nfeAutomation.bulkRequestId !== requestId) return;
+    const clientId = clientIds[index];
+    try {
+      const rows = await apiRequest(`/nfe/automacao/configuracoes?clienteId=${encodeURIComponent(clientId)}`, { cache: false });
+      if (Array.isArray(rows)) {
+        settings.push(...rows.filter((item) => item.actorType === 'CPF'));
+      }
+    } catch (error) {
+      failures.push(toErrorMessage(error));
+    }
+    const status = document.querySelector('.nfe-automation-bulk-status');
+    if (status && clientIds.length) {
+      status.textContent = `Consultando produtor ${index + 1} de ${clientIds.length}…`;
+    }
+  }
+
+  if (state.nfeAutomation.bulkRequestId !== requestId) return;
+  state.nfeAutomation = {
+    ...state.nfeAutomation,
+    bulkSettings: settings,
+    bulkLoading: false,
+    bulkLoaded: failures.length === 0,
+    bulkError: failures.length
+      ? `Não foi possível consultar ${failures.length} cliente(s). Atualize novamente antes de autorizar esses escopos.`
+      : ''
+  };
+  renderPreservingScroll();
+}
+
+async function submitNfeAutomationBulkForm(form) {
+  if (state.dataSource !== 'api') {
+    pushToast('Entre no ambiente conectado à API para habilitar a recuperação de XML.', 'error');
+    return;
+  }
+  if (!state.nfeAutomation.bulkLoaded || state.nfeAutomation.bulkLoading) {
+    pushToast('Atualize as autorizações atuais antes de selecionar os escopos para recuperação.', 'error');
+    return;
+  }
+  const formData = new FormData(form);
+  const selectedIds = new Set(formData.getAll('controleIds').map((value) => String(value || '').trim()).filter(Boolean));
+  const selectedControls = getNfeAutomationCpfControls().filter((control) => selectedIds.has(control.id));
+  if (!selectedControls.length) {
+    pushToast('Selecione ao menos um produtor CPF e ambiente.', 'error');
+    return;
+  }
+  if (!formData.has('confirmacaoExpressa')) {
+    pushToast('Marque a autorização expressa para enviar Ciência nos escopos selecionados.', 'error');
+    return;
+  }
+
+  const submitButton = form.querySelector('[data-nfe-automation-bulk-submit]');
+  const progress = form.querySelector('[data-nfe-automation-bulk-progress]');
+  if (submitButton) submitButton.disabled = true;
+  let saved = 0;
+  let skipped = 0;
+  const failures = [];
+  for (let index = 0; index < selectedControls.length; index += 1) {
+    const control = selectedControls[index];
+    const current = state.nfeAutomation.bulkSettings.find((item) =>
+      item.clienteId === control.clientId &&
+      item.estabelecimentoId === control.estabelecimentoId &&
+      item.ambiente === control.ambiente
+    );
+    if (current?.autorizacaoAtiva && current?.cienciaAutomatica && current?.recuperacaoXmlAutomatica) {
+      skipped += 1;
+      if (progress) progress.textContent = `Revisando ${index + 1} de ${selectedControls.length}: ${control.estabelecimento}…`;
+      continue;
+    }
+    if (progress) progress.textContent = `Ativando ${index + 1} de ${selectedControls.length}: ${control.estabelecimento} · ${mapNfeAmbienteLabel(control.ambiente)}…`;
+    try {
+      await apiRequest('/nfe/automacao/configuracoes', {
+        method: 'PUT',
+        body: {
+          clienteId: control.clientId,
+          estabelecimentoId: control.estabelecimentoId,
+          ambiente: control.ambiente,
+          cienciaAutomatica: true,
+          recuperacaoXmlAutomatica: true,
+          confirmacaoExpressa: true,
+          versaoTermo: NFE_AUTOMATION_TERM_VERSION
+        }
+      });
+      saved += 1;
+    } catch (error) {
+      failures.push({ control, message: toErrorMessage(error) });
+    }
+  }
+
+  const failedScopes = failures.slice(0, 3).map(({ control, message }) => `${control.estabelecimento} (${mapNfeAmbienteLabel(control.ambiente)}): ${message}`);
+  const failureText = failures.length
+    ? ` Falhas: ${failedScopes.join(' · ')}${failures.length > failedScopes.length ? ' · …' : ''}`
+    : '';
+  if (progress) {
+    progress.textContent = failures.length
+      ? `${saved} escopo(s) ativado(s), ${skipped} já estavam ativos e ${failures.length} falharam.${failureText}`
+      : `${saved} escopo(s) ativado(s), ${skipped} já estavam ativos. A fila será processada gradualmente.`;
+  }
+  if (failures.length) {
+    pushToast(`${saved} escopo(s) ativado(s); ${failures.length} falharam.${failureText}`, 'error');
+  } else {
+    pushToast(`${saved} escopo(s) ativado(s); ${skipped} já estavam ativos.`, 'success');
+  }
+  if (submitButton) {
+    submitButton.disabled = false;
+    const count = selectedControls.length;
+    submitButton.textContent = `Ativar e enfileirar ${count} escopo(s)`;
+  }
+  await loadNfeAutomationBulkData();
+  if (state.nfeAutomation.controlId && selectedControls.some((control) => control.id === state.nfeAutomation.controlId)) {
+    await loadNfeAutomationData(state.nfeAutomation.controlId);
+  }
 }
 
 async function submitNfeAutomationSettingsForm(form) {
