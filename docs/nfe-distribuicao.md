@@ -113,6 +113,10 @@ Criar a base de captura de NF-e de compra e venda sem acoplar regras da SEFAZ ao
 - `GET /nfe` e `GET /cte` agora aceitam `page` e `pageSize` (padrao `100`, maximo `200`) e retornam `{ items, total, page, pageSize, totalPages }`, permitindo paginacao real no painel de armazenados.
 - Quando `CTE_CONSULTA_CLIENT_MODE=real`, o cliente SOAP de CT-e aplica fallback automatico de namespace, SOAPAction, versao SOAP e formato de `cteDadosMsg` para reduzir rejeicoes tecnicas de consulta por chave. Se ainda retornar `cStat 243`, a resposta deve ser tratada como falha da requisicao ao autorizador, nao como XML de CT-e valido.
 
+## Confianca TLS da Recepcao de Eventos
+
+O endpoint oficial de producao `www.nfe.fazenda.gov.br/NFeRecepcaoEvento4` pode apresentar uma cadeia emitida pela raiz ISRG Root YR. O cliente acrescenta a raiz oficial `src/integrations/nfe-distribuicao/certs/isrg-root-yr.pem` somente para esse host e caminho, mantendo a validacao TLS habilitada. As CAs padrao do Node continuam confiaveis e o endpoint de distribuicao nao recebe essa excecao. O certificado PEM e copiado para o build pelos assets do Nest.
+
 ## Manifestações e disponibilidade do XML
 
 A tela `Buscas NF-e` exibe, para administradores, o painel `Resumos e recuperação de XML completo`. Selecione o controle por estabelecimento e ambiente para consultar os resumos pendentes, o estado da autorização e o diagnóstico de cada tentativa. A Ciência é desligada por padrão; sem autorização expressa, nenhum evento é enviado. A recuperação faz `consChNFe` sem alterar o cursor nacional e grava estado, tentativas e diagnóstico sanitizado. A busca SEF/SC não chama esse worker.

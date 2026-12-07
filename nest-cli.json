@@ -6,6 +6,9 @@
     "assets": [
       {
         "include": "integrations/nfe-distribuicao/schemas/**/*.xsd"
+      },
+      {
+        "include": "integrations/nfe-distribuicao/certs/**/*.pem"
       }
     ],
     "watchAssets": true

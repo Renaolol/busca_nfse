@@ -1,11 +1,42 @@
 import { gunzipSync, gzipSync } from 'node:zlib';
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, X509Certificate } from 'node:crypto';
+import { rootCertificates } from 'node:tls';
 import { NfeAmbiente } from '@prisma/client';
 import { SignedXml } from 'xml-crypto';
 import { RealNfeDistribuicaoClient } from '../real-nfe-distribuicao.client';
 import { NFE_MANIFESTACAO_EVENT_CODES } from '../nfe-manifestacao.types';
 
 describe('RealNfeDistribuicaoClient', () => {
+  it('aplica a raiz ISRG YR somente ao endpoint oficial de manifestacao e preserva TLS validado', () => {
+    const originalRejectUnauthorized = process.env.NFE_DISTRIBUICAO_REJECT_UNAUTHORIZED;
+    process.env.NFE_DISTRIBUICAO_REJECT_UNAUTHORIZED = 'false';
+
+    try {
+      const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
+        getTlsTrustOptions(url: URL): { ca?: Array<string | Buffer>; rejectUnauthorized: boolean };
+      };
+      const manifestation = client.getTlsTrustOptions(
+        new URL('https://www.nfe.fazenda.gov.br/NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx')
+      );
+      const distribution = client.getTlsTrustOptions(
+        new URL('https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx')
+      );
+      const otherPath = client.getTlsTrustOptions(new URL('https://www.nfe.fazenda.gov.br/outro-servico'));
+
+      expect(manifestation.rejectUnauthorized).toBe(true);
+      expect(manifestation.ca).toHaveLength(rootCertificates.length + 1);
+      expect(new X509Certificate(manifestation.ca![rootCertificates.length]).subject).toContain('CN=Root YR');
+      expect(distribution).toEqual({ rejectUnauthorized: false });
+      expect(otherPath).toEqual({ rejectUnauthorized: false });
+    } finally {
+      if (originalRejectUnauthorized === undefined) {
+        delete process.env.NFE_DISTRIBUICAO_REJECT_UNAUTHORIZED;
+      } else {
+        process.env.NFE_DISTRIBUICAO_REJECT_UNAUTHORIZED = originalRejectUnauthorized;
+      }
+    }
+  });
+
   it('extrai retDistDFeInt com docZip compactado em SOAP', () => {
     const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
       parseSoapResponse(body: string): {

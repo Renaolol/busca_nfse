@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import type { IncomingHttpHeaders } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { rootCertificates } from 'node:tls';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
@@ -45,6 +46,7 @@ type SoapEnvelopeProfile = {
 
 @Injectable()
 export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeManifestacaoClient {
+  private static readonly ISRG_ROOT_YR = readFileSync(join(__dirname, 'certs', 'isrg-root-yr.pem'));
   private static readonly SOAP_NAMESPACE = 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe';
   private static readonly MANIFESTACAO_SOAP_NAMESPACE = 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4';
   private static readonly XML_NAMESPACE = 'http://www.portalfiscal.inf.br/nfe';
@@ -673,6 +675,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
           ? `application/soap+xml; charset=utf-8; action="${soapAction}"`
           : 'text/xml; charset=utf-8';
       const soapActionHeader = soapVersion === '1.2' ? soapAction : `"${soapAction}"`;
+      const tlsTrustOptions = this.getTlsTrustOptions(url);
 
       const req = httpsRequest(
         {
@@ -689,7 +692,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
             'Content-Length': Buffer.byteLength(envelope, 'utf8')
           },
           ...tlsOptions,
-          rejectUnauthorized: process.env.NFE_DISTRIBUICAO_REJECT_UNAUTHORIZED !== 'false',
+          ...tlsTrustOptions,
           timeout: Number(process.env.NFE_DISTRIBUICAO_TIMEOUT_MS ?? 30000)
         },
         (res) => {
@@ -716,6 +719,21 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       req.write(envelope, 'utf8');
       req.end();
     });
+  }
+
+  private getTlsTrustOptions(url: URL): { ca?: Array<string | Buffer>; rejectUnauthorized: boolean } {
+    const isOfficialManifestationEndpoint =
+      url.hostname.toLowerCase() === 'www.nfe.fazenda.gov.br' &&
+      url.pathname.toLowerCase().startsWith('/nferecepcaoevento4/');
+
+    if (isOfficialManifestationEndpoint) {
+      return {
+        ca: [...rootCertificates, RealNfeDistribuicaoClient.ISRG_ROOT_YR],
+        rejectUnauthorized: true
+      };
+    }
+
+    return { rejectUnauthorized: process.env.NFE_DISTRIBUICAO_REJECT_UNAUTHORIZED !== 'false' };
   }
 
   private shouldRetryWithAlternativeRequest(statusCode: number, body: string): boolean {

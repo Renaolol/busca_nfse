@@ -1637,11 +1637,13 @@ textarea:focus-visible,
 }
 
 .xml-reader30-fullscreen-modal {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
   max-width: none;
+  max-height: none;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   border-radius: 0;
   border: 0;
   box-shadow: none;
