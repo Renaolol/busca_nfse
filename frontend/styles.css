@@ -1627,16 +1627,15 @@ textarea:focus-visible,
   min-height: 0;
 }
 
-.xml-reader30-fullscreen-overlay {
+.overlay.xml-reader30-fullscreen-overlay {
   position: fixed;
   inset: 0;
-  align-items: stretch;
-  justify-content: stretch;
+  place-items: stretch;
   background: rgba(15, 23, 42, 0.22);
   padding: 0;
 }
 
-.xml-reader30-fullscreen-modal {
+.modal.xml-reader30-fullscreen-modal {
   width: 100%;
   height: 100%;
   max-width: none;
