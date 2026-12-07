@@ -1227,6 +1227,10 @@ function onDocumentClick(event) {
     return;
   }
 
+  if (action === 'nfe-automation-bulk-select-all' || action === 'nfe-automation-bulk-select-control') {
+    return;
+  }
+
   if (action === 'xml-reader30-column-resize') {
     return;
   }
