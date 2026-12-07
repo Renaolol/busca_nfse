@@ -301,7 +301,7 @@ const pageMeta = {
   },
   'buscas-nfe': {
     title: 'Buscas NF-e',
-    description: 'Gerencie a importacao de XMLs de NF-e por cliente e acompanhe os controles de captura.'
+    description: 'Acompanhe a captura de NF-e, as consultas manuais e os controles por cliente.'
   },
   'xmls-nfe': {
     title: 'XMLs NF-e',
@@ -449,13 +449,14 @@ const state = {
   nfeSyncSections: {
     scheduler: true,
     failures: false,
-    sefazDiagnostic: true,
+    sefazDiagnostic: false,
     nfeAutomation: false,
     manualImport: true,
     filters: false,
     simplified: true,
     technical: false,
   },
+  nfeSearchTab: 'overview',
   nfeSearch: {
     hasSearched: false,
     results: [],
@@ -2080,6 +2081,18 @@ function onDocumentClick(event) {
     case 'search-type-switch': {
       const searchType = actionNode.getAttribute('data-search-type');
       navigate(searchType === 'nfe' ? '/buscas-nfe' : searchType === 'nfce' ? '/buscas-nfce' : '/buscas');
+      return;
+    }
+    case 'nfe-search-switch-tab': {
+      const tab = actionNode.getAttribute('data-tab');
+      if (['overview', 'manual', 'routine', 'controls'].includes(tab)) {
+        state.nfeSearchTab = tab;
+        render();
+        const content = appRoot.querySelector('.content');
+        if (content instanceof HTMLElement) {
+          content.scrollTop = 0;
+        }
+      }
       return;
     }
     case 'nfe-sync-pause-control': {
@@ -6106,12 +6119,6 @@ function renderNfeSyncPage() {
       : sourceMode === 'dominio_chave'
         ? 'revisar certificado, Dominio ou consulta por chave'
         : 'revisar certificado ou API';
-  const overviewDescription =
-    sourceMode === 'dominio'
-      ? 'Ligue a importacao por cliente ou em lote. CNPJs consultam a Dominio; produtores cadastrados por CPF consultam a distribuicao DF-e da SEFAZ.'
-      : sourceMode === 'dominio_chave'
-        ? 'CNPJs usam o catalogo da Dominio para o download manual por chave; produtores cadastrados por CPF consultam a distribuicao DF-e da SEFAZ.'
-        : 'Ligue a busca por cliente ou em lote. O sistema captura o NSU atual como base e segue apenas com as proximas NF-e de entrada e saida.';
   const simplifiedSubtitle =
     sourceMode === 'dominio'
       ? 'Ao ligar a importacao, estabelecimentos com CNPJ acompanham novos XMLs na Dominio; estabelecimentos com CPF usam a distribuicao oficial da SEFAZ.'
@@ -6248,9 +6255,7 @@ function renderNfeSyncPage() {
   `;
   const simplifiedContent = `
     <div style="display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:12px;">
-      <div>
-        <p class="card-subtitle">${escapeHtml(simplifiedSubtitle)}</p>
-      </div>
+      <span class="nfe-search-inline-note">${escapeHtml(simplifiedSubtitle)}</span>
       <button class="btn secondary" type="button" data-action="nfe-sync-refresh">Atualizar painel</button>
     </div>
     <div class="table-wrap">
@@ -6368,37 +6373,157 @@ function renderNfeSyncPage() {
     </div>
   `;
 
-  return `
-    <section class="page-section">
-      ${renderPageHeader({
-        title: 'Buscas NF-e',
-        description: overviewDescription,
-        actions: [
-          actionButton('Ligar todos os clientes', 'nfe-enable-auto-search', 'primary'),
-          actionButton(globalRunLabel, globalRunAction, 'secondary'),
-          ...(canUseManualDownloadByKey && sourceMode !== 'dominio_chave'
-            ? [actionButton('Download por chave', 'nfe-download-by-key-global', 'secondary')]
-            : []),
-          actionButton('Pausar todos', 'nfe-disable-auto-search', 'secondary')
-        ]
-      })}
+  const requestedTab = String(state.nfeSearchTab || 'overview');
+  const activeTab = ['overview', 'manual', 'routine', 'controls'].includes(requestedTab) ? requestedTab : 'overview';
+  const sourceModeLabel =
+    sourceMode === 'dominio'
+      ? 'Domínio + SEFAZ para CPF'
+      : sourceMode === 'dominio_chave'
+        ? 'Domínio por chave + SEFAZ para CPF'
+        : 'Distribuição DF-e da SEFAZ';
+  const tabs = [
+    { id: 'overview', label: 'Visão geral', tag: `${syncStats.ativos} ativos`, tone: 'success' },
+    { id: 'manual', label: 'Busca manual', tag: `${eligibleCpfControlCount} CPF`, tone: eligibleCpfControlCount ? 'info' : 'neutral' },
+    { id: 'routine', label: 'Rotina e integrações', tag: 'Automática', tone: 'neutral' },
+    { id: 'controls', label: 'Controles', tag: String(state.nfeSyncControls.length), tone: 'neutral' }
+  ];
+  const tabNavigation = `
+    <nav class="nfe-search-subnav" aria-label="Seções da tela de buscas NF-e">
+      ${tabs
+        .map(
+          (tab) => `
+            <button class="nfe-search-tab ${activeTab === tab.id ? 'active' : ''}" type="button"
+              data-action="nfe-search-switch-tab" data-tab="${tab.id}" aria-pressed="${activeTab === tab.id ? 'true' : 'false'}">
+              <span class="nfe-search-tab-label">${escapeHtml(tab.label)}</span>
+              <span class="nfe-search-tab-tag ${tab.tone}">${escapeHtml(tab.tag)}</span>
+            </button>
+          `
+        )
+        .join('')}
+    </nav>
+  `;
 
-      ${renderSearchTypeSwitcher('nfe')}
-
-      <section class="stats-grid">
+  let activeContent = '';
+  if (activeTab === 'overview') {
+    activeContent = `
+      <section class="stats-grid nfe-search-stats" aria-label="Resumo dos controles NF-e">
         ${statCard('search', 'Controles ativos', String(syncStats.ativos), queueLabel, 'success')}
         ${statCard('clock', 'Controles pausados', String(syncStats.pausados), 'aguardando retomada', 'neutral')}
         ${statCard('alert', 'Controles com erro', String(syncStats.erros), errorLabel, 'danger')}
-        ${statCard('file', 'NF-e no banco', String(nfeStats.totalNfe), `${nfeStats.xmlsCompletos} XML(s) completos`, 'info')}
+        ${statCard('file', 'NF-e armazenadas', String(nfeStats.totalNfe), `${nfeStats.xmlsCompletos} XML(s) completos`, 'info')}
       </section>
 
+      <article class="card nfe-search-action-card">
+        <div class="nfe-search-card-heading">
+          <div>
+            <span class="nfe-search-eyebrow">OPERAÇÃO</span>
+            <h3 class="card-title">Ações de lote</h3>
+            <p class="card-subtitle">Ative ou pause a captura para todos os clientes elegíveis e acompanhe uma execução manual.</p>
+          </div>
+          <div class="nfe-search-tag-row">
+            ${statusBadge(sourceModeLabel, 'info')}
+            ${statusBadge(`${syncStats.ativos} ativos`, 'success')}
+            ${syncStats.erros ? statusBadge(`${syncStats.erros} com erro`, 'danger') : ''}
+          </div>
+        </div>
+        <div class="nfe-search-action-row">
+          ${actionButton('Ativar para todos', 'nfe-enable-auto-search', 'primary')}
+          ${sourceMode === 'dominio_chave' ? '' : actionButton(globalRunLabel, globalRunAction, 'secondary')}
+          ${actionButton('Pausar todos', 'nfe-disable-auto-search', 'secondary')}
+        </div>
+      </article>
 
       ${renderNfeManualRunStatusCard()}
 
+      <article class="card nfe-search-client-card">
+        <div class="nfe-search-card-heading">
+          <div>
+            <span class="nfe-search-eyebrow">ACOMPANHAMENTO</span>
+            <h3 class="card-title">Resumo por cliente</h3>
+            <p class="card-subtitle">Veja a última execução e a quantidade de documentos. Ações individuais ficam no menu de cada linha.</p>
+          </div>
+          <div class="nfe-search-tag-row">
+            ${statusBadge(`${nfeEligibleClients.length} elegíveis`, 'neutral')}
+            ${syncStats.pausados ? statusBadge(`${syncStats.pausados} pausados`, 'neutral') : ''}
+          </div>
+        </div>
+        <div class="nfe-search-client-table">${simplifiedContent}</div>
+      </article>
+    `;
+  } else if (activeTab === 'manual') {
+    activeContent = `
+      <div class="nfe-search-screen-intro">
+        <div>
+          <span class="nfe-search-eyebrow">CONSULTAS PONTUAIS</span>
+          <h3>Busca manual</h3>
+          <p>Use os fluxos abaixo para consultar um produtor, importar um período ou conferir o resultado da última execução.</p>
+        </div>
+        <div class="nfe-search-tag-row">
+          ${statusBadge('SEFAZ por CPF', eligibleCpfControlCount ? 'info' : 'neutral')}
+          ${sourceMode === 'dominio' ? statusBadge('Importação por período', 'info') : ''}
+          ${canUseManualDownloadByKey ? statusBadge('Download por chave', 'neutral') : ''}
+        </div>
+      </div>
+
+      ${renderNfeManualRunStatusCard()}
+
+      ${
+        sourceMode !== 'distribuicao' || state.nfeLastRunReport
+          ? renderCollapsibleCard({
+              sectionKey: 'failures',
+              title: 'Resultado da última execução',
+              subtitle: 'Confira itens importados, documentos retornados e eventuais falhas.',
+              contentHtml: renderNfeLastRunPanel(),
+              defaultOpen: Boolean(state.nfeLastRunReport)
+            })
+          : ''
+      }
+      ${
+        canUseManualDownloadByKey
+          ? `<article class="card nfe-search-key-card">
+              <div>
+                <span class="nfe-search-eyebrow">CONSULTA POR CHAVE</span>
+                <h3 class="card-title">Download de uma NF-e específica</h3>
+                <p class="card-subtitle">Abra o fluxo para informar a chave de acesso e buscar o documento.</p>
+              </div>
+              <button class="btn secondary" type="button" data-action="nfe-download-by-key-global">Download por chave</button>
+            </article>`
+          : ''
+      }
+      ${renderCollapsibleCard({
+        sectionKey: 'sefazCpf',
+        title: 'Consulta manual pela SEFAZ',
+        subtitle: `Disponível para controles cadastrados por CPF. ${eligibleCpfControlCount} controle(s) elegível(is).`,
+        contentHtml: sefazCpfSearchContent,
+        defaultOpen: true
+      })}
+      ${
+        sourceMode === 'dominio'
+          ? renderCollapsibleCard({
+              sectionKey: 'manualImport',
+              title: 'Importação manual da Domínio',
+              subtitle: 'Busque XMLs por cliente e período usando o catálogo da Domínio.',
+              contentHtml: dominioManualImportContent,
+              defaultOpen: true
+            })
+          : ''
+      }
+    `;
+  } else if (activeTab === 'routine') {
+    activeContent = `
+      <div class="nfe-search-screen-intro">
+        <div>
+          <span class="nfe-search-eyebrow">PROCESSAMENTO AUTOMÁTICO</span>
+          <h3>Rotina e integrações</h3>
+          <p>Consulte a origem dos dados, os horários ativos e as ferramentas administrativas da integração.</p>
+        </div>
+        <div class="nfe-search-tag-row">${statusBadge(sourceModeLabel, 'info')}</div>
+      </div>
+
       ${renderCollapsibleCard({
         sectionKey: 'scheduler',
-        title: 'Rotina automatica NF-e',
-        subtitle: 'Status da origem da captura e dos ciclos automaticos do backend.',
+        title: 'Status da rotina automática',
+        subtitle: 'Origem da captura, ciclo automático e próxima busca noturna.',
         contentHtml: renderNfeSchedulerStatusCard(),
         defaultOpen: true
       })}
@@ -6411,69 +6536,69 @@ function renderNfeSyncPage() {
       }) : ''}
       ${state.auth.user?.role === 'admin' ? renderCollapsibleCard({
         sectionKey: 'sefazDiagnostic',
-        title: 'Diagnostico manual SEFAZ',
-        subtitle: 'Sessao temporaria restrita a administradores; pausa o ciclo automatico do controle selecionado e respeita bloqueios oficiais.',
+        title: 'Diagnóstico manual SEFAZ',
+        subtitle: 'Sessão temporária para administradores; respeita os bloqueios oficiais da SEFAZ.',
         contentHtml: renderNfeSefazDiagnosticPanel(),
-        defaultOpen: true
+        defaultOpen: false
       }) : ''}
       ${state.auth.user?.role === 'admin' ? renderCollapsibleCard({
         sectionKey: 'nfeScRural',
-        title: 'NF-e modelo 55 de produtores rurais — SEF/SC',
-        subtitle: 'Configure o CPF do produtor, a IE da propriedade e o certificado contabilista para baixar XMLs pela SEF/SC.',
+        title: 'Produtores rurais de Santa Catarina',
+        subtitle: 'Configure CPF, inscrição estadual da propriedade e certificado contabilista.',
         contentHtml: renderNfeScRuralPanel(nfeEligibleClients),
-        defaultOpen: true
-      }) : ''}
-      ${
-        sourceMode !== 'distribuicao' || state.nfeLastRunReport
-          ? renderCollapsibleCard({
-              sectionKey: 'failures',
-              title: sourceMode === 'dominio' ? 'Painel de falhas da importacao' : 'Painel da ultima execucao manual',
-              subtitle: 'Mostra a ultima execucao manual feita nesta tela.',
-              contentHtml: renderNfeLastRunPanel(),
-              defaultOpen: false
-            })
-          : ''
-      }
-      ${renderCollapsibleCard({
-        sectionKey: 'sefazCpf',
-        title: 'Importacao manual da SEFAZ',
-        subtitle: `Importa documentos pela distribuicao DF-e somente para controles cadastrados por CPF. ${eligibleCpfControlCount} controle(s) CPF elegivel(is).`,
-        contentHtml: sefazCpfSearchContent,
-        defaultOpen: true
-      })}
-      ${
-        sourceMode === 'dominio'
-          ? renderCollapsibleCard({
-              sectionKey: 'manualImport',
-              title: 'Importacao manual da Dominio',
-              subtitle: 'Busca XMLs por cliente e periodo usando o endpoint direto da Dominio.',
-              contentHtml: dominioManualImportContent,
-              defaultOpen: true
-            })
-          : ''
-      }
-      ${renderCollapsibleCard({
-        sectionKey: 'filters',
-        title: 'Filtros dos controles',
-        subtitle: 'Use os filtros apenas quando precisar refinar a listagem.',
-        contentHtml: filtersContent,
-        defaultOpen: false,
-        className: 'filter-card'
-      })}
-      ${renderCollapsibleCard({
-        sectionKey: 'simplified',
-        title: 'Busca simplificada por cliente',
-        subtitle: simplifiedSubtitle,
-        contentHtml: simplifiedContent,
-        defaultOpen: true
-      })}
-      ${renderCollapsibleCard({
-        sectionKey: 'technical',
-        title: 'Detalhamento tecnico por estabelecimento',
-        subtitle: detailSubtitle,
-        contentHtml: technicalContent,
         defaultOpen: false
+      }) : ''}
+    `;
+  } else {
+    activeContent = `
+      <div class="nfe-search-screen-intro">
+        <div>
+          <span class="nfe-search-eyebrow">VISÃO TÉCNICA</span>
+          <h3>Controles por estabelecimento</h3>
+          <p>Filtre os controles e consulte cursores, ambiente, última execução e status detalhado.</p>
+        </div>
+        <div class="nfe-search-tag-row">
+          ${statusBadge(`${controls.length} exibidos`, 'neutral')}
+          ${syncStats.erros ? statusBadge(`${syncStats.erros} com erro`, 'danger') : ''}
+        </div>
+      </div>
+
+      <article class="card filter-card nfe-search-filter-card">
+        <div>
+          <h3 class="card-title">Filtrar controles</h3>
+          <p class="card-subtitle">Refine por cliente, status e ambiente.</p>
+        </div>
+        ${filtersContent}
+      </article>
+
+      <article class="card nfe-search-technical-card">
+        <div class="nfe-search-card-heading">
+          <div>
+            <span class="nfe-search-eyebrow">DETALHAMENTO</span>
+            <h3 class="card-title">Estabelecimentos e cursores</h3>
+            <p class="card-subtitle">${escapeHtml(detailSubtitle)}</p>
+          </div>
+          ${statusBadge(`${controls.length} controles`, 'neutral')}
+        </div>
+        ${technicalContent}
+      </article>
+    `;
+  }
+
+  const activeTabLabel = tabs.find((tab) => tab.id === activeTab)?.label || 'Visão geral';
+  return `
+    <section class="page-section nfe-search-page">
+      ${renderPageHeader({
+        title: 'Buscas NF-e',
+        description: 'Organize a captura, as consultas manuais e os controles por estabelecimento.',
+        badgeText: 'Modelo 55'
       })}
+
+      ${renderSearchTypeSwitcher('nfe')}
+      ${tabNavigation}
+      <section class="nfe-search-tab-panel" aria-label="${escapeHtml(activeTabLabel)}">
+        ${activeContent}
+      </section>
     </section>
   `;
 }

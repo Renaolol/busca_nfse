@@ -4632,3 +4632,238 @@ tbody tr.cert-row-a-vencer:hover {
 [data-theme='Escuro'] .row-actions-menu-item:disabled:hover {
   color: var(--text-primary);
 }
+
+/* Busca NF-e: areas principais e navegacao interna */
+.nfe-search-page {
+  gap: 16px;
+}
+
+.nfe-search-subnav {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgba(21, 24, 28, 0.08);
+}
+
+.nfe-search-tab {
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.nfe-search-tab:hover {
+  background: var(--surface-alt);
+  color: var(--text-primary);
+}
+
+.nfe-search-tab:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+.nfe-search-tab.active {
+  color: var(--text-primary);
+  background: var(--surface);
+  border-color: var(--line-strong);
+  box-shadow: 0 2px 8px rgba(21, 24, 28, 0.06);
+}
+
+.nfe-search-tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.nfe-search-tab-tag {
+  flex: 0 0 auto;
+  max-width: 45%;
+  overflow: hidden;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-alt);
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nfe-search-tab-tag.success {
+  border-color: color-mix(in srgb, var(--success) 30%, var(--line));
+  background: color-mix(in srgb, var(--success) 10%, var(--surface));
+  color: var(--success);
+}
+
+.nfe-search-tab-tag.info {
+  border-color: color-mix(in srgb, var(--info) 30%, var(--line));
+  background: color-mix(in srgb, var(--info) 10%, var(--surface));
+  color: var(--info);
+}
+
+.nfe-search-tab-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.nfe-search-stats {
+  margin-bottom: 0;
+}
+
+.nfe-search-card-heading,
+.nfe-search-screen-intro,
+.nfe-search-key-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nfe-search-card-heading > div:first-child,
+.nfe-search-screen-intro > div:first-child {
+  min-width: 0;
+}
+
+.nfe-search-screen-intro {
+  align-items: center;
+  padding: 2px 2px 0;
+}
+
+.nfe-search-screen-intro h3 {
+  margin: 3px 0 0;
+  font-family: 'Sora', 'Manrope', sans-serif;
+  font-size: 1.12rem;
+}
+
+.nfe-search-screen-intro p {
+  margin: 5px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+}
+
+.nfe-search-eyebrow {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--accent-dark);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.nfe-search-tag-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.nfe-search-action-card {
+  display: grid;
+  gap: 16px;
+  border-left: 4px solid var(--accent-dark);
+}
+
+.nfe-search-action-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nfe-search-client-table {
+  margin-top: 14px;
+}
+
+.nfe-search-inline-note {
+  min-width: min(380px, 100%);
+  flex: 1 1 360px;
+  align-self: center;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+}
+
+.nfe-search-filter-card > .form-grid {
+  margin-top: 12px;
+}
+
+.nfe-search-technical-card > .table-wrap {
+  margin-top: 14px;
+}
+
+.nfe-search-key-card {
+  align-items: center;
+}
+
+@media (max-width: 1024px) {
+  .nfe-search-subnav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .nfe-search-subnav {
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .nfe-search-tab {
+    min-height: 58px;
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 9px;
+  }
+
+  .nfe-search-tab-label {
+    max-width: 100%;
+    font-size: 0.78rem;
+  }
+
+  .nfe-search-tab-tag {
+    max-width: 100%;
+    padding: 3px 7px;
+  }
+
+  .nfe-search-card-heading,
+  .nfe-search-screen-intro,
+  .nfe-search-key-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .nfe-search-tag-row {
+    justify-content: flex-start;
+  }
+
+  .nfe-search-action-row,
+  .nfe-search-action-row .btn,
+  .nfe-search-key-card .btn {
+    width: 100%;
+  }
+}
