@@ -2097,6 +2097,9 @@ function onDocumentClick(event) {
       if (['overview', 'manual', 'routine', 'controls'].includes(tab)) {
         state.nfeSearchTab = tab;
         render();
+        if (tab === 'routine' && state.dataSource === 'api' && !state.nfeAutomation.bulkLoaded && !state.nfeAutomation.bulkLoading) {
+          void loadNfeAutomationBulkData();
+        }
         const content = appRoot.querySelector('.content');
         if (content instanceof HTMLElement) {
           content.scrollTop = 0;
@@ -6898,7 +6901,8 @@ async function loadNfeAutomationBulkData() {
         settings.push(...rows.filter((item) => item.actorType === 'CPF'));
       }
     } catch (error) {
-      failures.push(toErrorMessage(error));
+      const control = getNfeAutomationCpfControls().find((item) => item.clientId === clientId);
+      failures.push({ cliente: control?.cliente || clientId, message: toErrorMessage(error) });
     }
     const status = document.querySelector('.nfe-automation-bulk-status');
     if (status && clientIds.length) {
@@ -6913,7 +6917,7 @@ async function loadNfeAutomationBulkData() {
     bulkLoading: false,
     bulkLoaded: failures.length === 0,
     bulkError: failures.length
-      ? `Não foi possível consultar ${failures.length} cliente(s). Atualize novamente antes de autorizar esses escopos.`
+      ? `Falha ao consultar ${failures.map((item) => `${item.cliente}: ${item.message}`).join(' · ')}. Atualize novamente antes de autorizar esses escopos.`
       : ''
   };
   renderPreservingScroll();
