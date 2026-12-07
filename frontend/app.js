@@ -419,6 +419,7 @@ const state = {
     loading: false,
     loadedScopeKey: '',
     requestId: 0,
+    error: '',
     bulkSettings: [],
     bulkLoading: false,
     bulkLoaded: false,
