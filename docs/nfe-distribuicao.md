@@ -146,6 +146,13 @@ Antes de qualquer envio real, confirme que a aplicação está apontando para o 
 A recuperação histórica por NSU é independente da fila de XML completo. Enquanto houver uma recuperação histórica em andamento, uma execução incremental manual pode informar que está pausada e mostrar o próximo NSU; o ciclo automático retoma a recuperação histórica conforme o agendamento e, depois, a sincronização incremental pode continuar.
 
 A listagem normal `XMLs NF-e` mostra somente documentos com XML completo. Resumos `resNFe` e eventos `resEvento` ficam classificados separadamente; resumo de evento é associado ao documento e nunca tratado como NF-e completa. Resumos `resNFe` podem ser consultados pela opção explícita de resumos; não são contados como XML completo nem transformados em XML fiscal. A interface não consegue fazer a SEFAZ fornecer um XML que o serviço não liberou: a obtenção continua sujeita ao serviço e à autorização aplicáveis.
+
+## Certificados e escopo do produtor rural
+
+Para distribuicao nacional por CPF, o certificado do destinatario precisa ter titular igual ao CPF do produtor. Se o cadastro tiver varias propriedades com o mesmo CPF, o certificado pode estar vinculado a qualquer estabelecimento ativo desse mesmo CPF ou ao cliente; a manifestacao e a recuperacao automatica usam a mesma regra. Um certificado de contador ou de outro CPF nao substitui o e-CPF do destinatario nessa trilha.
+
+Na SEF/SC, o papel e diferente: o servico de NF-e modelo 55 e voltado ao contabilista com vinculo reconhecido pela SEF/SC. O certificado A1 do contabilista pode estar vinculado a outra propriedade ativa do mesmo CPF ou ao cliente, desde que a configuracao confirme o vinculo externo. A SEF/SC valida essa autorizacao em cada consulta.
+
 ## Operacao recomendada
 
 - A distribuicao DF-e deve ter um consumidor coordenado por interessado (CPF/CNPJ) e ambiente.

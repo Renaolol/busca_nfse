@@ -1417,10 +1417,28 @@ export class NfeManifestacaoService {
 
   private async resolveCertificate(clienteId: string, estabelecimentoId: string, actor: string): Promise<CertificateResolution> {
     const now = new Date();
+    const cpfEstablishments = actor.length === 11
+      ? await this.prisma.clienteEstabelecimento.findMany({
+          where: { clienteId, cnpj: actor, ativo: true },
+          select: { id: true }
+        })
+      : [];
+    const establishmentIds = Array.from(new Set([
+      estabelecimentoId,
+      ...cpfEstablishments.map((item) => item.id)
+    ]));
+    const establishmentScope = actor.length === 11
+      ? { estabelecimentoId: { in: establishmentIds } }
+      : { estabelecimentoId };
     const certificates = await this.prisma.certificado.findMany({
-      where: { OR: [{ clienteId, estabelecimentoId }, { clienteId, estabelecimentoId: null }] },
+      where: {
+        OR: [
+          { clienteId, ...establishmentScope },
+          { clienteId, estabelecimentoId: null }
+        ]
+      },
       orderBy: [{ estabelecimentoId: 'desc' }, { updatedAt: 'desc' }, { createdAt: 'desc' }],
-      select: { id: true, cnpjTitular: true, ativo: true, validadeFim: true, arquivoCriptografadoPath: true }
+      select: { id: true, estabelecimentoId: true, cnpjTitular: true, ativo: true, validadeFim: true, arquivoCriptografadoPath: true }
     });
     if (!certificates.length) {
       return {
@@ -1429,7 +1447,17 @@ export class NfeManifestacaoService {
         reason: 'Nenhum certificado digital está cadastrado no escopo deste cliente e estabelecimento.'
       };
     }
-    const matching = certificates.filter((certificate) => this.onlyDigits(certificate.cnpjTitular) === actor);
+    const matching = certificates
+      .filter((certificate) => this.onlyDigits(certificate.cnpjTitular) === actor)
+      .sort((left, right) => {
+        const scopePriority = (certificate: typeof left) =>
+          certificate.estabelecimentoId === estabelecimentoId
+            ? 0
+            : certificate.estabelecimentoId
+              ? 1
+              : 2;
+        return scopePriority(left) - scopePriority(right);
+      });
     if (!matching.length) {
       return {
         certificate: null,

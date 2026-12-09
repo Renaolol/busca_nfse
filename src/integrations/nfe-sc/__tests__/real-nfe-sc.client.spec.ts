@@ -91,6 +91,54 @@ describe('RealNfeScClient', () => {
     expect(requestMock).not.toHaveBeenCalled();
   });
 
+  it('accepts an accountant certificate linked to another active property of the same CPF', async () => {
+    const certificate = {
+      id: 'cert-1', clienteId: 'cliente-1', estabelecimentoId: 'estab-propriedade-2', tipo: 'A1', ativo: true, validadeFim: null,
+      arquivoCriptografadoPath: 'protected/cert.pfx', senhaCriptografada: 'encrypted-password'
+    };
+    const findFirst = jest.fn().mockResolvedValue({ id: 'estab-propriedade-2' });
+    const client = new RealNfeScClient(
+      {
+        certificado: { findUnique: jest.fn().mockResolvedValue(certificate) },
+        clienteEstabelecimento: { findFirst }
+      } as never,
+      {} as never,
+      {} as never
+    );
+
+    await expect((client as any).loadCertificate(
+      'cert-1', 'cliente-1', 'estab-propriedade-1', '52998224725'
+    )).resolves.toEqual(certificate);
+    expect(findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 'estab-propriedade-2',
+        clienteId: 'cliente-1',
+        cnpj: '52998224725',
+        ativo: true
+      },
+      select: { id: true }
+    });
+  });
+
+  it('rejects a sibling certificate property registered under another CPF', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const client = new RealNfeScClient(
+      {
+        certificado: { findUnique: jest.fn().mockResolvedValue({
+          id: 'cert-1', clienteId: 'cliente-1', estabelecimentoId: 'estab-outro-produtor', tipo: 'A1', ativo: true, validadeFim: null,
+          arquivoCriptografadoPath: 'protected/cert.pfx', senhaCriptografada: 'encrypted-password'
+        }) },
+        clienteEstabelecimento: { findFirst }
+      } as never,
+      {} as never,
+      {} as never
+    );
+
+    await expect((client as any).loadCertificate(
+      'cert-1', 'cliente-1', 'estab-propriedade-1', '52998224725'
+    )).rejects.toThrow('Certificado fora do escopo do estabelecimento');
+  });
+
   it('preserva codigo de transporte sem expor detalhes possivelmente sensiveis do erro', async () => {
     const requestMock = httpsRequest as unknown as jest.Mock;
     requestMock.mockImplementation(() => {

@@ -30,7 +30,7 @@ describe('NfeManifestacaoService', () => {
     nfeManifestacao: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     nfeEvento: { findMany: jest.fn() },
     certificado: { findMany: jest.fn() },
-    clienteEstabelecimento: { findFirst: jest.fn() },
+    clienteEstabelecimento: { findFirst: jest.fn(), findMany: jest.fn() },
     nfeSyncControle: { findMany: jest.fn() },
     nfeAutomacaoConfiguracao: { findMany: jest.fn(), findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn() },
     nfeAutomacaoAuditoria: { create: jest.fn() },
@@ -79,6 +79,7 @@ describe('NfeManifestacaoService', () => {
     prisma.nfeManifestacao.updateMany.mockResolvedValue({ count: 1 });
     prisma.nfeEvento.findMany.mockResolvedValue([]);
     prisma.clienteEstabelecimento.findFirst.mockResolvedValue({ id: 'estab-1', clienteId: 'cliente-1', cnpj: '01861020970' });
+    prisma.clienteEstabelecimento.findMany.mockResolvedValue([{ id: 'estab-1' }]);
     prisma.nfeSyncControle.findMany.mockResolvedValue([]);
     prisma.nfeAutomacaoConfiguracao.findMany.mockResolvedValue([]);
     prisma.nfeAutomacaoConfiguracao.findUnique.mockResolvedValue(null);
@@ -186,7 +187,10 @@ describe('NfeManifestacaoService', () => {
     const result = await service.registrar('doc-1', dto() as any, 'user-1');
 
     expect(prisma.certificado.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { OR: [{ clienteId: 'cliente-1', estabelecimentoId: 'estab-1' }, { clienteId: 'cliente-1', estabelecimentoId: null }] }
+      where: { OR: [
+        { clienteId: 'cliente-1', estabelecimentoId: { in: ['estab-1'] } },
+        { clienteId: 'cliente-1', estabelecimentoId: null }
+      ] }
     }));
     expect(client.sendManifestacao).toHaveBeenCalledWith(expect.objectContaining({
       cnpjConsulta: '01861020970',
@@ -214,6 +218,32 @@ describe('NfeManifestacaoService', () => {
     expect(storage.putObject).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(logger.mock.calls)).not.toContain('01861020970');
     expect(JSON.stringify(logger.mock.calls)).not.toContain(validAccessKey);
+  });
+
+  it('uses a certificate linked to another active property of the same rural producer', async () => {
+    prisma.clienteEstabelecimento.findMany.mockResolvedValueOnce([{ id: 'estab-1' }, { id: 'estab-2' }]);
+    prisma.certificado.findMany.mockResolvedValueOnce([{
+      id: 'cert-propriedade-2',
+      estabelecimentoId: 'estab-2',
+      cnpjTitular: '01861020970',
+      ativo: true,
+      validadeFim: null,
+      arquivoCriptografadoPath: 'certificados/cliente-1/propriedade-2.bin'
+    }]);
+
+    const result = await service.registrar('doc-1', dto({ requestId: 'd29da7eb-8996-4c1e-8c0c-3f3aa9bd778a' }) as any, 'user-1');
+
+    expect(prisma.certificado.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { OR: [
+        { clienteId: 'cliente-1', estabelecimentoId: { in: ['estab-1', 'estab-2'] } },
+        { clienteId: 'cliente-1', estabelecimentoId: null }
+      ] }
+    }));
+    expect(client.sendManifestacao).toHaveBeenCalledWith(expect.objectContaining({
+      cnpjConsulta: '01861020970',
+      certificateId: 'cert-propriedade-2'
+    }));
+    expect(result.status).toBe('registrada');
   });
 
   it('reconciles an indeterminate 573 from the official event and releases XML recovery', async () => {
@@ -540,6 +570,33 @@ describe('NfeManifestacaoService', () => {
     expect(prisma.nfeManifestacao.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ tipoEvento: '210210', usuarioId: 'user-1', estabelecimentoId: 'estab-1', status: 'enviando' })
     }));
+  });
+
+  it('registers automatic Science using the certificate linked to a sibling property', async () => {
+    prisma.nfeAutomacaoConfiguracao.findUnique.mockResolvedValueOnce({ cienciaAutomatica: true, autorizacaoAtiva: true });
+    prisma.nfeXmlRecuperacao.findFirst.mockResolvedValueOnce({
+      id: 'task-1', leaseId: 'lease-1',
+      configuracao: {
+        cienciaAutomatica: true, recuperacaoXmlAutomatica: true, autorizacaoAtiva: true,
+        usuarioAutorizouId: 'user-1', autorizadaEm: new Date(),
+        clienteId: 'cliente-1', estabelecimentoId: 'estab-1', ambiente: NfeAmbiente.producao
+      },
+      nfeDocumento: { ...document, estabelecimento: { ...document.estabelecimento } }
+    });
+    prisma.clienteEstabelecimento.findMany.mockResolvedValueOnce([{ id: 'estab-1' }, { id: 'estab-2' }]);
+    prisma.certificado.findMany.mockResolvedValueOnce([{
+      id: 'cert-propriedade-2',
+      estabelecimentoId: 'estab-2',
+      cnpjTitular: '01861020970',
+      ativo: true,
+      validadeFim: null,
+      arquivoCriptografadoPath: 'certificados/cliente-1/propriedade-2.bin'
+    }]);
+
+    const result = await service.prepareAutomaticRecovery('task-1', 'lease-1');
+
+    expect(result).toEqual(expect.objectContaining({ canQuery: true, status: 'aguardando_xml' }));
+    expect(client.sendManifestacao).toHaveBeenCalledWith(expect.objectContaining({ certificateId: 'cert-propriedade-2' }));
   });
 
   it('allows queued XML recovery after manual Science without enabling automatic Science', async () => {

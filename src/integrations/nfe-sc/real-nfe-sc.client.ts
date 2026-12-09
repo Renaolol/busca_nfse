@@ -37,7 +37,12 @@ export class RealNfeScClient implements NfeScClient {
     if (params.ambiente !== 'producao') throw new NfeScClientError('configuration', 'O servico SEF/SC de NF-e esta publicado somente para producao');
     if (!/^\d{11}$/.test(params.cpfConsulta)) throw new NfeScClientError('configuration', 'O servico SEF/SC de NF-e requer CPF com 11 digitos');
 
-    const certificate = await this.loadCertificate(params.certificadoId, params.clienteId, params.estabelecimentoId);
+    const certificate = await this.loadCertificate(
+      params.certificadoId,
+      params.clienteId,
+      params.estabelecimentoId,
+      params.cpfConsulta
+    );
     const pfxPayload = await this.storage.getObject(certificate.arquivoCriptografadoPath);
     const pfx = this.crypto.decrypt(pfxPayload.toString('utf8').trim());
     const passphrase = this.crypto.decrypt(certificate.senhaCriptografada).toString('utf8');
@@ -83,7 +88,12 @@ export class RealNfeScClient implements NfeScClient {
     return { cStat, xMotivo, ultimoNsu, documentos, httpStatus: response.status };
   }
 
-  private async loadCertificate(id: string, clienteId: string, estabelecimentoId: string): Promise<Certificado> {
+  private async loadCertificate(
+    id: string,
+    clienteId: string,
+    estabelecimentoId: string,
+    cpfConsulta: string
+  ): Promise<Certificado> {
     const certificate = await this.prisma.certificado.findUnique({ where: { id } });
     if (!certificate || !certificate.ativo || certificate.tipo.toUpperCase() !== 'A1') {
       throw new Error('Certificado A1 ativo nao encontrado');
@@ -91,7 +101,16 @@ export class RealNfeScClient implements NfeScClient {
     if (certificate.validadeFim && certificate.validadeFim < new Date()) throw new Error('Certificado A1 vencido');
     if (certificate.clienteId && certificate.clienteId !== clienteId) throw new Error('Certificado fora do escopo do cliente');
     if (certificate.estabelecimentoId && certificate.estabelecimentoId !== estabelecimentoId) {
-      throw new Error('Certificado fora do escopo do estabelecimento');
+      const sameProducerProperty = await this.prisma.clienteEstabelecimento.findFirst({
+        where: {
+          id: certificate.estabelecimentoId,
+          clienteId,
+          cnpj: cpfConsulta,
+          ativo: true
+        },
+        select: { id: true }
+      });
+      if (!sameProducerProperty) throw new Error('Certificado fora do escopo do estabelecimento');
     }
     return certificate;
   }

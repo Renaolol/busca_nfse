@@ -26,6 +26,10 @@ O requisitante precisa ser contabilista e estar vinculado ao CPF/CNPJ consultado
 - Logs nao registram CPF/CNPJ, certificado, chave, XML ou resposta SOAP. Mensagens de status redigem identificadores que possam aparecer em `xMotivo`.
 - Falhas do cliente real exibem categoria segura: transporte inclui codigo de rede/TLS quando disponivel, erro HTTP inclui status, e falha ao carregar o A1 aparece como erro de certificado. Detalhes tecnicos inesperados sao omitidos; senha, conteudo do certificado, CPF/CNPJ e resposta SOAP nao sao incluidos na mensagem.
 
+### Certificado em outra propriedade do mesmo produtor
+
+O controle por CPF pode manter como ancora a primeira propriedade cadastrada. O certificado A1 do contabilista pode estar vinculado a essa propriedade, a outra propriedade ativa com o mesmo CPF ou ao cliente. O adapter confere o cliente e o CPF da propriedade vinculada antes de abrir a conexao TLS; certificado de outra propriedade ou cliente continua bloqueado.
+
 ## Endpoints
 
 Todos os endpoints sao administrativos e respeitam o escopo de `clienteId`.
