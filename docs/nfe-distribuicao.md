@@ -203,3 +203,5 @@ O SOAP bruto da resposta fica no armazenamento protegido e a tela administrativa
 
 `requestMayHaveBeenSent=false` com etapa `wsdl` significa que a falha ocorreu ao carregar o contrato TLS/WSDL, antes do POST do evento. `transportErrorCode=UNABLE_TO_GET_ISSUER_CERT_LOCALLY` aponta para a cadeia de confianca TLS do processo servidor. HTTP 500 com etapa `response` guarda o Fault SOAP e o corpo bruto para diagnostico, mas permanece `resultado_indeterminado`: confirme os eventos na SEFAZ antes de autorizar um reenvio.
 
+O envio usa o binding SOAP 1.2 e a operacao publicada no WSDL; `nfeDadosMsg` e serializado conforme o tipo de entrada do contrato. O `action` segue no parametro do `Content-Type`, sem o cabecalho legado `SOAPAction`. O evento `210210` usa `dhEvento` em UTC (`+00:00`), valida o envelope pelo XSD `envEvento_v1.00.xsd` e o detalhe pelo XSD `e210210_v1.00.xsd`, e bloqueia prefixos de namespace no XML fiscal antes do POST, mantendo a assinatura valida apos a serializacao final.
+

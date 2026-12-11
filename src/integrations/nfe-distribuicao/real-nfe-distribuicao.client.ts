@@ -65,6 +65,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
   private static readonly AN_CUF = '91';
   private static readonly MAX_MANIFESTACAO_WSDL_BYTES = 2 * 1024 * 1024;
   private static manifestationSchema: libxmljs.Document | null = null;
+  private static manifestationScienceDetailSchema: libxmljs.Document | null = null;
   private static readonly LAYOUT_VERSION = process.env.NFE_DISTRIBUICAO_LAYOUT_VERSION?.trim() || '1.01';
   private static readonly ENVELOPE_PROFILES: SoapEnvelopeProfile[] = [
     {
@@ -244,7 +245,8 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
         contract.operation,
         RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE,
         contract.soapAction,
-        soapEnvelope
+        soapEnvelope,
+        false
       );
     } catch (error) {
       throw new NfeManifestacaoClientError(
@@ -633,6 +635,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       if (payloads[0].textContent !== eventXml) {
         throw new Error('O WSDL alterou o XML assinado da manifestacao durante a serializacao SOAP.');
       }
+      this.assertManifestacaoEventNoNamespacePrefixes(payloads[0].textContent ?? '');
     } else {
       const events = Array.from(payloads[0].getElementsByTagNameNS(
         RealNfeDistribuicaoClient.XML_NAMESPACE,
@@ -641,6 +644,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       if (events.length !== 1 || events[0].parentNode !== payloads[0]) {
         throw new Error('A mensagem SOAP nao preservou o evento assinado como elemento XML unico.');
       }
+      this.assertManifestacaoEventNoNamespacePrefixes(new XMLSerializer().serializeToString(events[0]));
       signedDocument = envelope;
     }
 
@@ -671,7 +675,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
     const actorTag = digits.length === 11 ? 'CPF' : 'CNPJ';
     const tpAmb = params.ambiente === NfeAmbiente.producao ? '1' : '2';
     const id = `ID${tipoEvento}${params.chaveAcesso}${String(params.sequencia).padStart(2, '0')}`;
-    const dhEvento = this.formatEventDateWithOffset(new Date());
+    const dhEvento = this.formatEventDateUtc(new Date());
     const justificativa = params.tipo === 'operacao_nao_realizada' && params.justificativa
       ? `<xJust>${this.escapeXml(params.justificativa)}</xJust>`
       : '';
@@ -730,16 +734,70 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
   }
 
   private async validateManifestacaoEventXml(xml: string): Promise<void> {
+    this.assertManifestacaoEventNoNamespacePrefixes(xml);
     const validator = await this.loadManifestacaoValidator();
     const eventDocument = validator.parseXml(xml, { nonet: true, noent: false, dtdload: false });
     const schema = this.getManifestacaoSchema(validator);
-    if (eventDocument.validate(schema)) return;
+    if (!eventDocument.validate(schema)) {
+      const details = eventDocument.validationErrors
+        .slice(0, 3)
+        .map((validationError) => validationError.message)
+        .join(' ');
+      throw new Error(`XML de manifestacao invalido no schema oficial envEvento_v1.00.xsd. ${details}`.trim());
+    }
 
-    const details = eventDocument.validationErrors
-      .slice(0, 3)
-      .map((validationError) => validationError.message)
-      .join(' ');
-    throw new Error(`XML de manifestacao invalido no schema oficial envConfRecebto_v1.00.xsd. ${details}`.trim());
+    const document = new DOMParser().parseFromString(xml, 'text/xml');
+    const eventTypes = document.getElementsByTagNameNS(RealNfeDistribuicaoClient.XML_NAMESPACE, 'tpEvento');
+    if (eventTypes.length !== 1 || eventTypes.item(0)?.textContent !== NFE_MANIFESTACAO_EVENT_CODES.ciencia_operacao) {
+      return;
+    }
+
+    const details = document.getElementsByTagNameNS(RealNfeDistribuicaoClient.XML_NAMESPACE, 'detEvento');
+    if (details.length !== 1 || !details.item(0)) {
+      throw new Error('Evento de Ciencia da Operacao sem um detEvento unico para validacao.');
+    }
+    const detailXml = new XMLSerializer().serializeToString(details.item(0)!);
+    const detailDocument = validator.parseXml(detailXml, { nonet: true, noent: false, dtdload: false });
+    const detailSchema = this.getManifestacaoScienceDetailSchema(validator);
+    if (!detailDocument.validate(detailSchema)) {
+      const detailErrors = detailDocument.validationErrors
+        .slice(0, 3)
+        .map((validationError) => validationError.message)
+        .join(' ');
+      throw new Error(`detEvento invalido no schema oficial e210210_v1.00.xsd. ${detailErrors}`.trim());
+    }
+  }
+
+  private assertManifestacaoEventNoNamespacePrefixes(xml: string): void {
+    let parseError = '';
+    const document = new DOMParser({
+      errorHandler: {
+        warning: () => undefined,
+        error: (message) => { parseError = String(message); },
+        fatalError: (message) => { parseError = String(message); }
+      }
+    }).parseFromString(xml, 'text/xml');
+    if (parseError || !document.documentElement) {
+      throw new Error('O XML fiscal da manifestacao nao pode ser validado como XML.');
+    }
+
+    const pending: Element[] = [document.documentElement];
+    while (pending.length) {
+      const element = pending.pop()!;
+      if (element.prefix) {
+        throw new Error('O XML fiscal da manifestacao deve declarar namespaces sem prefixos.');
+      }
+      for (let index = 0; index < element.attributes.length; index += 1) {
+        const attribute = element.attributes.item(index);
+        if (attribute?.name.toLowerCase().startsWith('xmlns:')) {
+          throw new Error('O XML fiscal da manifestacao deve declarar namespaces sem prefixos.');
+        }
+      }
+      for (let index = 0; index < element.childNodes.length; index += 1) {
+        const child = element.childNodes.item(index);
+        if (child?.nodeType === 1) pending.push(child as Element);
+      }
+    }
   }
 
   private async loadManifestacaoValidator(): Promise<typeof import('libxmljs2')> {
@@ -755,7 +813,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       return RealNfeDistribuicaoClient.manifestationSchema;
     }
 
-    const schemaPath = join(__dirname, 'schemas', 'envConfRecebto_v1.00.xsd');
+    const schemaPath = join(__dirname, 'schemas', 'envEvento_v1.00.xsd');
     const schemaXml = readFileSync(schemaPath, 'utf8');
     RealNfeDistribuicaoClient.manifestationSchema = validator.parseXml(schemaXml, {
       baseUrl: schemaPath,
@@ -766,21 +824,24 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
     return RealNfeDistribuicaoClient.manifestationSchema;
   }
 
-  private formatEventDateWithOffset(date: Date): string {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Sao_Paulo',
-      timeZoneName: 'longOffset',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hourCycle: 'h23'
-    }).formatToParts(date);
-    const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? '';
-    const offset = value('timeZoneName').replace(/^GMT/, '') || '-03:00';
-    return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}:${value('second')}${offset}`;
+  private getManifestacaoScienceDetailSchema(validator: typeof import('libxmljs2')): libxmljs.Document {
+    if (RealNfeDistribuicaoClient.manifestationScienceDetailSchema) {
+      return RealNfeDistribuicaoClient.manifestationScienceDetailSchema;
+    }
+
+    const schemaPath = join(__dirname, 'schemas', 'e210210_v1.00.xsd');
+    const schemaXml = readFileSync(schemaPath, 'utf8');
+    RealNfeDistribuicaoClient.manifestationScienceDetailSchema = validator.parseXml(schemaXml, {
+      baseUrl: schemaPath,
+      nonet: true,
+      noent: false,
+      dtdload: false
+    });
+    return RealNfeDistribuicaoClient.manifestationScienceDetailSchema;
+  }
+
+  private formatEventDateUtc(date: Date): string {
+    return date.toISOString().replace(/\.\d{3}Z$/, '+00:00');
   }
 
   private getManifestacaoDescricao(tipo: NfeManifestacaoTipo): string {
@@ -1044,7 +1105,8 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
     operation = 'nfeDistDFeInteresse',
     serviceNamespace = RealNfeDistribuicaoClient.SOAP_NAMESPACE,
     soapActionOverride?: string,
-    envelopeOverride?: string
+    envelopeOverride?: string,
+    includeSoapActionHeader = true
   ): Promise<{ statusCode: number; headers: IncomingHttpHeaders; body: string }> {
     return new Promise((resolve, reject) => {
       const envelope = envelopeOverride ?? this.buildSoapEnvelope(requestXml, soapVersion, profile, operation, serviceNamespace);
@@ -1053,11 +1115,6 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
           ? { pfx: mtls.pfx, passphrase: mtls.passphrase }
           : { cert: mtls.cert, key: mtls.key };
       const soapAction = soapActionOverride || `${serviceNamespace}/${operation}`;
-      const contentType =
-        soapVersion === '1.2'
-          ? `application/soap+xml; charset=utf-8; action="${soapAction}"`
-          : 'text/xml; charset=utf-8';
-      const soapActionHeader = soapVersion === '1.2' ? soapAction : `"${soapAction}"`;
       const tlsTrustOptions = this.getTlsTrustOptions(url);
 
       const req = httpsRequest(
@@ -1067,13 +1124,12 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
           port: url.port ? Number(url.port) : undefined,
           path: `${url.pathname}${url.search}`,
           method: 'POST',
-          headers: {
-            'Content-Type': contentType,
-            SOAPAction: soapActionHeader,
-            Accept: 'application/soap+xml, text/xml, application/xml',
-            'Accept-Encoding': 'gzip, deflate, br',
-            'Content-Length': Buffer.byteLength(envelope, 'utf8')
-          },
+          headers: this.buildSoapRequestHeaders(
+            soapVersion,
+            soapAction,
+            Buffer.byteLength(envelope, 'utf8'),
+            includeSoapActionHeader
+          ),
           ...tlsOptions,
           ...tlsTrustOptions,
           timeout: Number(process.env.NFE_DISTRIBUICAO_TIMEOUT_MS ?? 30000)
@@ -1102,6 +1158,26 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       req.write(envelope, 'utf8');
       req.end();
     });
+  }
+
+  private buildSoapRequestHeaders(
+    soapVersion: SoapVersion,
+    soapAction: string,
+    contentLength: number,
+    includeSoapActionHeader = true
+  ): Record<string, string | number> {
+    const headers: Record<string, string | number> = {
+      'Content-Type': soapVersion === '1.2'
+        ? `application/soap+xml; charset=utf-8; action="${soapAction}"`
+        : 'text/xml; charset=utf-8',
+      Accept: 'application/soap+xml, text/xml, application/xml',
+      'Accept-Encoding': 'gzip, deflate, br',
+      'Content-Length': contentLength
+    };
+    if (includeSoapActionHeader) {
+      headers.SOAPAction = soapVersion === '1.2' ? soapAction : `"${soapAction}"`;
+    }
+    return headers;
   }
 
   private getTlsTrustOptions(url: URL): { ca?: Array<string | Buffer>; rejectUnauthorized: boolean } {

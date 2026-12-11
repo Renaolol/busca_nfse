@@ -235,6 +235,7 @@ describe('RealNfeDistribuicaoClient', () => {
       }): string;
       signManifestacaoEvent(xml: string, privateKey: string, certificatePem: string): string;
       validateManifestacaoEventXml(xml: string): void;
+      assertManifestacaoEventNoNamespacePrefixes(xml: string): void;
     };
     const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
     const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -250,6 +251,7 @@ describe('RealNfeDistribuicaoClient', () => {
     expect(unsigned).toMatch(/^<envEvento\b/);
     expect(unsigned).not.toMatch(/^<\?xml\b/i);
     const signed = client.signManifestacaoEvent(unsigned, privatePem, publicPem);
+    client.assertManifestacaoEventNoNamespacePrefixes(signed);
     const verifier = new SignedXml({ publicCert: publicPem });
     const signatureXml = signed.match(/<(?:\w+:)?Signature\b[\s\S]*?<\/(?:\w+:)?Signature>/)?.[0];
     expect(signatureXml).toBeDefined();
@@ -258,14 +260,26 @@ describe('RealNfeDistribuicaoClient', () => {
     expect(signed).toContain(`<CPF>01861020970</CPF>`);
     expect(signed).toContain(`<tpEvento>${NFE_MANIFESTACAO_EVENT_CODES.ciencia_operacao}</tpEvento>`);
     expect(signed).toContain(`Id="ID${NFE_MANIFESTACAO_EVENT_CODES.ciencia_operacao}${params.chaveAcesso}01"`);
-    expect(signed).toMatch(/<dhEvento>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}<\/dhEvento>/);
+    expect(signed).toMatch(/<dhEvento>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00<\/dhEvento>/);
     expect(signed).toContain('<Signature');
+  });
+
+  it('rejects namespace prefixes anywhere in the fiscal event XML', () => {
+    const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
+      assertManifestacaoEventNoNamespacePrefixes(xml: string): void;
+    };
+
+    const defaultNamespace = '<envEvento xmlns="http://www.portalfiscal.inf.br/nfe"><evento><infEvento /></evento></envEvento>';
+    const prefixedNamespace = '<nfe:envEvento xmlns:nfe="http://www.portalfiscal.inf.br/nfe"><nfe:evento><nfe:infEvento /></nfe:evento></nfe:envEvento>';
+
+    expect(() => client.assertManifestacaoEventNoNamespacePrefixes(defaultNamespace)).not.toThrow();
+    expect(() => client.assertManifestacaoEventNoNamespacePrefixes(prefixedNamespace)).toThrow(/namespaces sem prefixos/);
   });
 
   it.each([
     ['CPF', '01861020970', '<CPF>01861020970</CPF>'],
     ['CNPJ', '12345678000199', '<CNPJ>12345678000199</CNPJ>']
-  ])('validates the signed %s manifestation event against the official XSD', (_identityType, identity, identityElement) => {
+  ])('validates the signed %s manifestation event against the official XSD', async (_identityType, identity, identityElement) => {
     const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
       buildManifestacaoEventXml(params: {
         cnpjConsulta: string;
@@ -275,7 +289,7 @@ describe('RealNfeDistribuicaoClient', () => {
         ambiente: NfeAmbiente;
       }): string;
       signManifestacaoEvent(xml: string, privateKey: string, certificatePem: string): string;
-      validateManifestacaoEventXml(xml: string): void;
+      validateManifestacaoEventXml(xml: string): Promise<void>;
     };
     const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
     const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
@@ -290,7 +304,37 @@ describe('RealNfeDistribuicaoClient', () => {
     const signed = client.signManifestacaoEvent(unsigned, privatePem, certificatePem);
 
     expect(signed).toContain(identityElement);
-    expect(() => client.validateManifestacaoEventXml(signed)).not.toThrow();
+    await expect(client.validateManifestacaoEventXml(signed)).resolves.toBeUndefined();
+  });
+
+  it('valida os detalhes da Ciencia da Operacao contra o XSD e210210', async () => {
+    const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
+      buildManifestacaoEventXml(params: {
+        cnpjConsulta: string;
+        chaveAcesso: string;
+        tipo: 'ciencia_operacao';
+        sequencia: number;
+        ambiente: NfeAmbiente;
+      }): string;
+      signManifestacaoEvent(xml: string, privateKey: string, certificatePem: string): string;
+      validateManifestacaoEventXml(xml: string): Promise<void>;
+    };
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    const certificatePem = '-----BEGIN CERTIFICATE-----\nAQID\n-----END CERTIFICATE-----';
+    const unsigned = client.buildManifestacaoEventXml({
+      cnpjConsulta: '01861020970',
+      chaveAcesso: '4'.repeat(44),
+      tipo: 'ciencia_operacao',
+      sequencia: 1,
+      ambiente: NfeAmbiente.producao
+    });
+
+    await expect(client.validateManifestacaoEventXml(client.signManifestacaoEvent(unsigned, privatePem, certificatePem)))
+      .resolves.toBeUndefined();
+    const invalidDetail = unsigned.replace('Ciencia da Operacao', 'Confirmacao da Operacao');
+    await expect(client.validateManifestacaoEventXml(client.signManifestacaoEvent(invalidDetail, privatePem, certificatePem)))
+      .rejects.toThrow(/e210210_v1\.00\.xsd/);
   });
 
   it('seleciona o binding SOAP 1.2 e serializa/verifica nfeDadosMsg como string ou elemento XML', () => {
@@ -436,6 +480,25 @@ describe('RealNfeDistribuicaoClient', () => {
     expect(envelope).toContain('xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"');
     expect(envelope).toContain('<soap:Body>');
     expect(envelope).toContain('<teste />');
+  });
+
+  it('usa o parametro action no Content-Type SOAP 1.2 sem enviar o cabecalho SOAPAction legado', () => {
+    const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
+      buildSoapRequestHeaders(
+        version: '1.1' | '1.2',
+        action: string,
+        contentLength: number,
+        includeSoapActionHeader?: boolean
+      ): Record<string, string | number>;
+    };
+    const action = 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4/nfeRecepcaoEventoNF';
+
+    const soap12 = client.buildSoapRequestHeaders('1.2', action, 123, false);
+    const soap11 = client.buildSoapRequestHeaders('1.1', action, 123);
+
+    expect(soap12['Content-Type']).toBe(`application/soap+xml; charset=utf-8; action="${action}"`);
+    expect(soap12).not.toHaveProperty('SOAPAction');
+    expect(soap11.SOAPAction).toBe(`"${action}"`);
   });
 
   it('monta payload para consNSU e consChNFe', () => {
