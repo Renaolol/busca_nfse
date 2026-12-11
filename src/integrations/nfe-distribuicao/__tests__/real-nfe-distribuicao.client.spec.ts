@@ -385,6 +385,22 @@ describe('RealNfeDistribuicaoClient', () => {
     expect(() => client.validateManifestacaoSoapEnvelope(stringEnvelope, eventXml, stringContract, publicPem)).not.toThrow();
   });
 
+  it('resolve o tipo de nfeDadosMsg pelo wrapper da operacao escolhida no WSDL', () => {
+    const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
+      parseManifestacaoWsdl(wsdl: string): { operation: string; inputShape: 'string' | 'any' };
+    };
+    const unrelatedStringInput = '<xsd:element name="outraOperacao"><xsd:complexType><xsd:sequence>' +
+      '<xsd:element name="nfeDadosMsg" type="xsd:string" />' +
+      '</xsd:sequence></xsd:complexType></xsd:element>';
+    const wsdl = manifestationWsdl('nfeRecepcaoEventoNF', 'any')
+      .replace('</xsd:schema>', `${unrelatedStringInput}</xsd:schema>`);
+
+    expect(client.parseManifestacaoWsdl(wsdl)).toMatchObject({
+      operation: 'nfeRecepcaoEventoNF',
+      inputShape: 'any'
+    });
+  });
+
   it('lê o retorno encapsulado pelo alias nfeRecepcaoEventoNF', () => {
     const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
       parseManifestacaoResponse(response: string): {

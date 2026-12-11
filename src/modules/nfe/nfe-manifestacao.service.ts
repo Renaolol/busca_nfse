@@ -1386,6 +1386,8 @@ export class NfeManifestacaoService {
       httpStatus: null,
       transportErrorCode: null,
       soapOperation: null,
+      soapAction: null,
+      soapInputShape: null,
       responseContentType: null,
       responseBytes: null,
       soapFaultCode: null,
@@ -1406,6 +1408,11 @@ export class NfeManifestacaoService {
       result.transportErrorCode = diagnostics.transportErrorCode;
     }
     if (diagnostics.soapOperation) result.soapOperation = diagnostics.soapOperation.slice(0, 80);
+    const soapAction = diagnostics.soapAction?.replace(/[\r\n\t]/g, ' ').slice(0, 240);
+    if (soapAction) result.soapAction = soapAction;
+    if (diagnostics.soapInputShape === 'string' || diagnostics.soapInputShape === 'any') {
+      result.soapInputShape = diagnostics.soapInputShape;
+    }
     const contentType = diagnostics.responseContentType?.replace(/[\r\n\t]/g, ' ').slice(0, 160);
     if (contentType) result.responseContentType = contentType;
     if (typeof diagnostics.responseBytes === 'number' && Number.isInteger(diagnostics.responseBytes) && diagnostics.responseBytes >= 0) {
@@ -1432,6 +1439,8 @@ export class NfeManifestacaoService {
       output.transportErrorCode = source.transportErrorCode;
     }
     if (typeof source.soapOperation === 'string') output.soapOperation = source.soapOperation.slice(0, 80);
+    if (typeof source.soapAction === 'string') output.soapAction = source.soapAction.replace(/[\r\n\t]/g, ' ').slice(0, 240);
+    if (source.soapInputShape === 'string' || source.soapInputShape === 'any') output.soapInputShape = source.soapInputShape;
     if (typeof source.responseContentType === 'string') output.responseContentType = source.responseContentType.slice(0, 160);
     if (typeof source.responseBytes === 'number' && Number.isInteger(source.responseBytes)) output.responseBytes = source.responseBytes;
     if (typeof source.soapFaultCode === 'string') output.soapFaultCode = this.sanitizeSefazText(source.soapFaultCode);
@@ -1856,6 +1865,8 @@ export class NfeManifestacaoService {
       requestMayHaveBeenSent: diagnostics?.requestMayHaveBeenSent ?? null,
       transportErrorCode: diagnostics?.transportErrorCode ?? null,
       soapOperation: diagnostics?.soapOperation ?? null,
+      soapAction: diagnostics?.soapAction ?? null,
+      soapInputShape: diagnostics?.soapInputShape ?? null,
       responseContentType: diagnostics?.responseContentType?.replace(/[\r\n\t]/g, ' ').slice(0, 160) ?? null,
       responseBytes: diagnostics?.responseBytes ?? null,
       soapFaultCode: this.sanitizeSefazText(diagnostics?.soapFaultCode),

@@ -231,6 +231,8 @@ describe('NfeManifestacaoService', () => {
       httpStatus: 500,
       transportErrorCode: null,
       soapOperation: 'nfeRecepcaoEventoNF',
+      soapAction: 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4/nfeRecepcaoEventoNF',
+      soapInputShape: 'any' as const,
       responseContentType: 'application/soap+xml; charset=utf-8',
       responseBytes: Buffer.byteLength(responseXml, 'utf8'),
       soapFaultCode: 's:Receiver',
@@ -258,6 +260,8 @@ describe('NfeManifestacaoService', () => {
         requestMayHaveBeenSent: true,
         httpStatus: 500,
         soapOperation: 'nfeRecepcaoEventoNF',
+        soapAction: 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4/nfeRecepcaoEventoNF',
+        soapInputShape: 'any',
         soapFaultCode: 's:Receiver',
         soapFaultMessage: 'Falha temporaria do autorizador'
       }

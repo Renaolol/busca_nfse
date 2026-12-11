@@ -26,6 +26,8 @@ export interface NfeManifestacaoDiagnostics {
   httpStatus: number | null;
   transportErrorCode: string | null;
   soapOperation: string | null;
+  soapAction?: string | null;
+  soapInputShape?: 'string' | 'any' | null;
   responseContentType: string | null;
   responseBytes: number | null;
   soapFaultCode: string | null;
