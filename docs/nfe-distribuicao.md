@@ -131,6 +131,8 @@ O modal exige autorização expressa para aquela nota e explica que Ciência dec
 
 O retorno individual `cStat=573` é persistido como `resultado_indeterminado`: a duplicidade pode significar que a Ciência anterior já foi registrada. A interface sincroniza os eventos oficiais e chama `POST /nfe/:id/manifestacoes/reconciliar?clienteId=<uuid>`; se encontrar o mesmo tipo e sequência, atualiza o protocolo e libera a recuperação correspondente. Se não encontrar, mantém o resultado indeterminado e bloqueia reenvio automático. Só depois de conferir o portal oficial e confirmar a ausência do evento deve-se autorizar um reenvio manual; o endpoint exige um novo `requestId` UUID e a confirmação específica de reenvio. Outros retornos, como `575`, são armazenados como rejeição individual com o motivo do evento e o retorno do lote.
 
+Antes de transmitir, o adapter carrega o WSDL do mesmo endpoint oficial por HTTPS com certificado cliente, seleciona o binding SOAP 1.2 e usa o nome da operação publicado (`nfeRecepcaoEvento` ou `nfeRecepcaoEventoNF`). O campo `nfeDadosMsg` é serializado como texto XML ou elemento XML conforme o tipo declarado no WSDL. A mensagem final é validada localmente e a assinatura XMLDSig é verificada novamente no payload SOAP; falhas nessa etapa são classificadas como locais, antes do POST. O endpoint configurado é restrito ao host oficial correspondente ao ambiente, e TLS permanece validado também em Homologação.
+
 ### Procedimento para uma única NF-e de produtor rural
 
 1. Em `Clientes > Estabelecimentos`, selecione o cliente do produtor e confirme que o CPF está cadastrado como identidade do estabelecimento.

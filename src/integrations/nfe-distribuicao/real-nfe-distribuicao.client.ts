@@ -9,6 +9,7 @@ import { rootCertificates } from 'node:tls';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
+import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { SignedXml } from 'xml-crypto';
 import type * as libxmljs from 'libxmljs2';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -44,13 +45,24 @@ type SoapEnvelopeProfile = {
   namespacedBody: boolean;
 };
 
+type ManifestacaoWsdlContract = {
+  operation: 'nfeRecepcaoEvento' | 'nfeRecepcaoEventoNF';
+  soapAction: string;
+  inputShape: 'string' | 'any';
+};
+
 @Injectable()
 export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeManifestacaoClient {
   private static readonly ISRG_ROOT_YR = readFileSync(join(__dirname, 'certs', 'isrg-root-yr.pem'));
   private static readonly SOAP_NAMESPACE = 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeDistribuicaoDFe';
   private static readonly MANIFESTACAO_SOAP_NAMESPACE = 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4';
   private static readonly XML_NAMESPACE = 'http://www.portalfiscal.inf.br/nfe';
+  private static readonly WSDL_NAMESPACE = 'http://schemas.xmlsoap.org/wsdl/';
+  private static readonly SOAP12_WSDL_NAMESPACE = 'http://schemas.xmlsoap.org/wsdl/soap12/';
+  private static readonly XSD_NAMESPACE = 'http://www.w3.org/2001/XMLSchema';
+  private static readonly SOAP12_ENVELOPE_NAMESPACE = 'http://www.w3.org/2003/05/soap-envelope';
   private static readonly AN_CUF = '91';
+  private static readonly MAX_MANIFESTACAO_WSDL_BYTES = 2 * 1024 * 1024;
   private static manifestationSchema: libxmljs.Document | null = null;
   private static readonly LAYOUT_VERSION = process.env.NFE_DISTRIBUICAO_LAYOUT_VERSION?.trim() || '1.01';
   private static readonly ENVELOPE_PROFILES: SoapEnvelopeProfile[] = [
@@ -191,17 +203,34 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
     } catch (error) {
       throw new NfeManifestacaoClientError(this.toErrorMessage(error), false, 'event_signing', eventXml);
     }
-    const operation = 'nfeRecepcaoEvento';
+
+    let contract: ManifestacaoWsdlContract;
+    try {
+      contract = await this.loadManifestacaoWsdlContract(url, pem);
+    } catch (error) {
+      throw new NfeManifestacaoClientError(this.toErrorMessage(error), false, 'wsdl', eventXml);
+    }
+
+    let soapEnvelope: string;
+    try {
+      soapEnvelope = this.buildManifestacaoSoapEnvelope(eventXml, contract);
+      this.validateManifestacaoSoapEnvelope(soapEnvelope, eventXml, contract, pem.cert);
+    } catch (error) {
+      throw new NfeManifestacaoClientError(this.toErrorMessage(error), false, 'event_signing', eventXml);
+    }
+
     let response: { statusCode: number; headers: IncomingHttpHeaders; body: string };
     try {
       response = await this.doSoapRequest(
         url,
         pem,
-        eventXml,
+        '',
         '1.2',
         { id: 'manifestacao-evento', includeSoapHeader: false, includeOperationWrapper: true, namespacedBody: true },
-        operation,
-        RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE
+        contract.operation,
+        RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE,
+        contract.soapAction,
+        soapEnvelope
       );
     } catch (error) {
       throw new NfeManifestacaoClientError(this.toErrorMessage(error), true, 'communication', eventXml);
@@ -335,7 +364,265 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
     const url = configured || (ambiente === NfeAmbiente.producao
       ? 'https://www.nfe.fazenda.gov.br/NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx'
       : 'https://hom1.nfe.fazenda.gov.br/NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx');
-    return new URL(url);
+    const parsed = new URL(url);
+    const expectedHost = ambiente === NfeAmbiente.producao
+      ? 'www.nfe.fazenda.gov.br'
+      : 'hom1.nfe.fazenda.gov.br';
+    if (
+      parsed.protocol !== 'https:' ||
+      parsed.hostname.toLowerCase() !== expectedHost ||
+      !parsed.pathname.toLowerCase().endsWith('/nferecepcaoevento4.asmx') ||
+      (parsed.port && parsed.port !== '443') ||
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash
+    ) {
+      throw new Error('O endpoint de manifestacao nao corresponde ao servico HTTPS oficial do Ambiente Nacional.');
+    }
+    return parsed;
+  }
+
+  private async loadManifestacaoWsdlContract(
+    endpoint: URL,
+    credentials: MutualTlsCredentials
+  ): Promise<ManifestacaoWsdlContract> {
+    const wsdlUrl = new URL(endpoint.toString());
+    wsdlUrl.search = '?WSDL';
+    const wsdl = await this.requestManifestacaoWsdl(wsdlUrl, credentials);
+    return this.parseManifestacaoWsdl(wsdl);
+  }
+
+  private requestManifestacaoWsdl(url: URL, credentials: MutualTlsCredentials): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const tlsOptions = credentials.mode === 'pfx'
+        ? { pfx: credentials.pfx, passphrase: credentials.passphrase }
+        : { cert: credentials.cert, key: credentials.key };
+      const request = httpsRequest(
+        {
+          protocol: url.protocol,
+          hostname: url.hostname,
+          port: url.port ? Number(url.port) : undefined,
+          path: `${url.pathname}${url.search}`,
+          method: 'GET',
+          headers: {
+            Accept: 'application/wsdl+xml, text/xml, application/xml',
+            'Accept-Encoding': 'gzip, deflate, br'
+          },
+          ...tlsOptions,
+          ...this.getTlsTrustOptions(url),
+          timeout: Number(process.env.NFE_DISTRIBUICAO_TIMEOUT_MS ?? 30000)
+        },
+        (response) => {
+          if (response.statusCode !== 200) {
+            response.resume();
+            reject(new Error(`A leitura do WSDL oficial retornou HTTP ${response.statusCode ?? 0}.`));
+            return;
+          }
+
+          const chunks: Buffer[] = [];
+          let receivedBytes = 0;
+          response.on('data', (chunk: Buffer | string) => {
+            const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+            receivedBytes += buffer.length;
+            if (receivedBytes > RealNfeDistribuicaoClient.MAX_MANIFESTACAO_WSDL_BYTES) {
+              request.destroy(new Error('O WSDL oficial excede o limite local de 2 MB.'));
+              return;
+            }
+            chunks.push(buffer);
+          });
+          response.on('end', () => {
+            try {
+              const decoded = this.decodeHttpResponseBody(response.headers, Buffer.concat(chunks));
+              if (Buffer.byteLength(decoded, 'utf8') > RealNfeDistribuicaoClient.MAX_MANIFESTACAO_WSDL_BYTES) {
+                reject(new Error('O WSDL oficial descompactado excede o limite local de 2 MB.'));
+                return;
+              }
+              resolve(decoded);
+            } catch (error) {
+              reject(error);
+            }
+          });
+          response.on('error', reject);
+          response.on('aborted', () => reject(new Error('A leitura do WSDL oficial foi interrompida.')));
+        }
+      );
+
+      request.on('timeout', () => request.destroy(new Error('Timeout ao carregar o WSDL oficial de manifestacao.')));
+      request.on('error', reject);
+      request.end();
+    });
+  }
+
+  private parseManifestacaoWsdl(wsdl: string): ManifestacaoWsdlContract {
+    if (/<!DOCTYPE|<!ENTITY/i.test(wsdl)) {
+      throw new Error('O WSDL de manifestacao contem declaracoes XML externas nao permitidas.');
+    }
+
+    let parseError = '';
+    const document = new DOMParser({
+      errorHandler: {
+        warning: () => undefined,
+        error: (message) => { parseError = String(message); },
+        fatalError: (message) => { parseError = String(message); }
+      }
+    }).parseFromString(wsdl, 'text/xml');
+    if (
+      parseError ||
+      document.documentElement?.namespaceURI !== RealNfeDistribuicaoClient.WSDL_NAMESPACE ||
+      document.documentElement?.localName !== 'definitions'
+    ) {
+      throw new Error('O WSDL oficial de manifestacao nao e um documento XML valido.');
+    }
+
+    const bindings = Array.from(document.getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.WSDL_NAMESPACE,
+      'binding'
+    ));
+    for (const operationName of ['nfeRecepcaoEvento', 'nfeRecepcaoEventoNF'] as const) {
+      for (const binding of bindings) {
+        const soap12Binding = Array.from(binding.getElementsByTagNameNS(
+          RealNfeDistribuicaoClient.SOAP12_WSDL_NAMESPACE,
+          'binding'
+        ))[0];
+        if (!soap12Binding) continue;
+
+        const operation = this.directXmlElements(binding).find((element) =>
+          element.namespaceURI === RealNfeDistribuicaoClient.WSDL_NAMESPACE &&
+          element.localName === 'operation' &&
+          element.getAttribute('name') === operationName
+        );
+        if (!operation) continue;
+
+        const soapOperation = this.directXmlElements(operation).find((element) =>
+          element.namespaceURI === RealNfeDistribuicaoClient.SOAP12_WSDL_NAMESPACE &&
+          element.localName === 'operation'
+        );
+        const soapAction = soapOperation?.getAttribute('soapAction')?.trim() ||
+          `${RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE}/${operationName}`;
+        return {
+          operation: operationName,
+          soapAction,
+          inputShape: this.resolveManifestacaoInputShape(document)
+        };
+      }
+    }
+
+    throw new Error('O WSDL oficial nao publicou binding SOAP 1.2 compativel com RecepcaoEvento.');
+  }
+
+  private directXmlElements(parent: Element): Element[] {
+    const elements: Element[] = [];
+    for (let index = 0; index < parent.childNodes.length; index += 1) {
+      const child = parent.childNodes.item(index);
+      if (child?.nodeType === 1) elements.push(child as Element);
+    }
+    return elements;
+  }
+
+  private resolveManifestacaoInputShape(document: Document): 'string' | 'any' {
+    const payloadElements = Array.from(document.getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.XSD_NAMESPACE,
+      'element'
+    )).filter((element) => element.getAttribute('name') === 'nfeDadosMsg');
+    const localName = (qname: string) => qname.split(':').pop()?.trim() ?? '';
+
+    if (payloadElements.some((element) => localName(element.getAttribute('type') || '') === 'string')) {
+      return 'string';
+    }
+    if (payloadElements.some((element) =>
+      localName(element.getAttribute('type') || '') === 'anyType' ||
+      element.getElementsByTagNameNS(RealNfeDistribuicaoClient.XSD_NAMESPACE, 'any').length > 0
+    )) {
+      return 'any';
+    }
+    throw new Error('O WSDL oficial nao declara nfeDadosMsg como xsd:string ou elemento XML.');
+  }
+
+  private buildManifestacaoSoapEnvelope(eventXml: string, contract: ManifestacaoWsdlContract): string {
+    const payload = contract.inputShape === 'string' ? this.escapeXml(eventXml) : eventXml;
+    return [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      `<Envelope xmlns="${RealNfeDistribuicaoClient.SOAP12_ENVELOPE_NAMESPACE}">`,
+      '<Body>',
+      `<${contract.operation} xmlns="${RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE}">`,
+      `<nfeDadosMsg xmlns="${RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE}">${payload}</nfeDadosMsg>`,
+      `</${contract.operation}>`,
+      '</Body>',
+      '</Envelope>'
+    ].join('');
+  }
+
+  private validateManifestacaoSoapEnvelope(
+    envelope: string,
+    eventXml: string,
+    contract: ManifestacaoWsdlContract,
+    certificatePem: string
+  ): void {
+    let parseError = '';
+    const document = new DOMParser({
+      errorHandler: {
+        warning: () => undefined,
+        error: (message) => { parseError = String(message); },
+        fatalError: (message) => { parseError = String(message); }
+      }
+    }).parseFromString(envelope, 'text/xml');
+    if (
+      parseError ||
+      document.documentElement?.localName !== 'Envelope' ||
+      document.documentElement?.namespaceURI !== RealNfeDistribuicaoClient.SOAP12_ENVELOPE_NAMESPACE
+    ) {
+      throw new Error('A mensagem SOAP de manifestacao nao passou na validacao local.');
+    }
+
+    const operations = Array.from(document.getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE,
+      contract.operation
+    ));
+    const operationParent = operations[0]?.parentNode as Element | null;
+    if (
+      operations.length !== 1 ||
+      operationParent?.localName !== 'Body' ||
+      operationParent?.namespaceURI !== RealNfeDistribuicaoClient.SOAP12_ENVELOPE_NAMESPACE
+    ) {
+      throw new Error('A mensagem SOAP nao corresponde a operacao declarada pelo WSDL oficial.');
+    }
+
+    const payloads = Array.from(document.getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE,
+      'nfeDadosMsg'
+    ));
+    if (payloads.length !== 1 || payloads[0].parentNode !== operations[0]) {
+      throw new Error('A mensagem SOAP de manifestacao nao contem exatamente um nfeDadosMsg.');
+    }
+
+    let signedDocument = eventXml;
+    if (contract.inputShape === 'string') {
+      if (payloads[0].textContent !== eventXml) {
+        throw new Error('O WSDL alterou o XML assinado da manifestacao durante a serializacao SOAP.');
+      }
+    } else {
+      const events = Array.from(payloads[0].getElementsByTagNameNS(
+        RealNfeDistribuicaoClient.XML_NAMESPACE,
+        'envEvento'
+      ));
+      if (events.length !== 1 || events[0].parentNode !== payloads[0]) {
+        throw new Error('A mensagem SOAP nao preservou o evento assinado como elemento XML unico.');
+      }
+      signedDocument = envelope;
+    }
+
+    const eventDocument = new DOMParser().parseFromString(eventXml, 'text/xml');
+    const signature = Array.from(eventDocument.getElementsByTagNameNS(
+      'http://www.w3.org/2000/09/xmldsig#',
+      'Signature'
+    ))[0];
+    if (!signature) throw new Error('O XML da manifestacao nao contem assinatura XMLDSig.');
+    const verifier = new SignedXml({ publicCert: certificatePem });
+    verifier.loadSignature(new XMLSerializer().serializeToString(signature));
+    if (!verifier.checkSignature(signedDocument)) {
+      throw new Error('A assinatura XMLDSig nao permaneceu valida na mensagem SOAP final.');
+    }
   }
 
   private buildManifestacaoEventXml(params: {
@@ -486,7 +773,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
   private parseManifestacaoResponse(response: string): Omit<NfeManifestacaoResult, 'statusCode'> {
     let decoded = response;
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const wrapper = decoded.match(/<(?:\w+:)?nfeRecepcaoEventoResult\b[^>]*>([\s\S]*?)<\/(?:\w+:)?nfeRecepcaoEventoResult>/i)?.[1];
+      const wrapper = decoded.match(/<(?:\w+:)?nfeRecepcaoEvento(?:NF)?Result\b[^>]*>([\s\S]*?)<\/(?:\w+:)?nfeRecepcaoEvento(?:NF)?Result>/i)?.[1];
       decoded = this.decodeXmlEntities(wrapper ?? decoded);
     }
     const retEnv = decoded.match(/<(?:\w+:)?retEnvEvento\b[^>]*>[\s\S]*?<\/(?:\w+:)?retEnvEvento>/i)?.[0] ?? decoded;
@@ -661,15 +948,17 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
     soapVersion: SoapVersion,
     profile: SoapEnvelopeProfile,
     operation = 'nfeDistDFeInteresse',
-    serviceNamespace = RealNfeDistribuicaoClient.SOAP_NAMESPACE
+    serviceNamespace = RealNfeDistribuicaoClient.SOAP_NAMESPACE,
+    soapActionOverride?: string,
+    envelopeOverride?: string
   ): Promise<{ statusCode: number; headers: IncomingHttpHeaders; body: string }> {
     return new Promise((resolve, reject) => {
-      const envelope = this.buildSoapEnvelope(requestXml, soapVersion, profile, operation, serviceNamespace);
+      const envelope = envelopeOverride ?? this.buildSoapEnvelope(requestXml, soapVersion, profile, operation, serviceNamespace);
       const tlsOptions =
         mtls.mode === 'pfx'
           ? { pfx: mtls.pfx, passphrase: mtls.passphrase }
           : { cert: mtls.cert, key: mtls.key };
-      const soapAction = `${serviceNamespace}/${operation}`;
+      const soapAction = soapActionOverride || `${serviceNamespace}/${operation}`;
       const contentType =
         soapVersion === '1.2'
           ? `application/soap+xml; charset=utf-8; action="${soapAction}"`
@@ -726,11 +1015,19 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       url.hostname.toLowerCase() === 'www.nfe.fazenda.gov.br' &&
       url.pathname.toLowerCase().startsWith('/nferecepcaoevento4/');
 
+    const isOfficialHomologationManifestationEndpoint =
+      url.hostname.toLowerCase() === 'hom1.nfe.fazenda.gov.br' &&
+      url.pathname.toLowerCase().startsWith('/nferecepcaoevento4/');
+
     if (isOfficialManifestationEndpoint) {
       return {
         ca: [...rootCertificates, RealNfeDistribuicaoClient.ISRG_ROOT_YR],
         rejectUnauthorized: true
       };
+    }
+
+    if (isOfficialHomologationManifestationEndpoint) {
+      return { rejectUnauthorized: true };
     }
 
     return { rejectUnauthorized: process.env.NFE_DISTRIBUICAO_REJECT_UNAUTHORIZED !== 'false' };

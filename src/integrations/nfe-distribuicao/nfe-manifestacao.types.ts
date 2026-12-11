@@ -40,7 +40,7 @@ export class NfeManifestacaoClientError extends Error {
   constructor(
     message: string,
     readonly requestMayHaveBeenSent: boolean,
-    readonly failureStage?: 'certificate' | 'event_signing' | 'communication' | 'response',
+    readonly failureStage?: 'certificate' | 'event_signing' | 'wsdl' | 'communication' | 'response',
     readonly signedEventXml?: string,
     readonly responseXml?: string
   ) {

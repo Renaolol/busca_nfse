@@ -6,6 +6,31 @@ import { SignedXml } from 'xml-crypto';
 import { RealNfeDistribuicaoClient } from '../real-nfe-distribuicao.client';
 import { NFE_MANIFESTACAO_EVENT_CODES } from '../nfe-manifestacao.types';
 
+function manifestationWsdl(
+  operation: 'nfeRecepcaoEvento' | 'nfeRecepcaoEventoNF',
+  inputShape: 'string' | 'any'
+): string {
+  const payloadType = inputShape === 'string'
+    ? '<xsd:element name="nfeDadosMsg" type="xsd:string" />'
+    : '<xsd:element name="nfeDadosMsg"><xsd:complexType><xsd:sequence><xsd:any minOccurs="0" maxOccurs="unbounded" processContents="lax" /></xsd:sequence></xsd:complexType></xsd:element>';
+  return `
+    <wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+      xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4"
+      targetNamespace="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4">
+      <wsdl:types><xsd:schema targetNamespace="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4">
+        <xsd:element name="${operation}"><xsd:complexType><xsd:sequence>${payloadType}</xsd:sequence></xsd:complexType></xsd:element>
+      </xsd:schema></wsdl:types>
+      <wsdl:message name="${operation}Input"><wsdl:part name="parameters" element="tns:${operation}" /></wsdl:message>
+      <wsdl:portType name="NFeRecepcaoEvento4Soap"><wsdl:operation name="${operation}"><wsdl:input message="tns:${operation}Input" /></wsdl:operation></wsdl:portType>
+      <wsdl:binding name="NFeRecepcaoEvento4Soap12" type="tns:NFeRecepcaoEvento4Soap">
+        <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" />
+        <wsdl:operation name="${operation}"><soap12:operation soapAction="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4/${operation}" /></wsdl:operation>
+      </wsdl:binding>
+    </wsdl:definitions>`;
+}
+
 describe('RealNfeDistribuicaoClient', () => {
   it('aplica a raiz ISRG YR somente ao endpoint oficial de manifestacao e preserva TLS validado', () => {
     const originalRejectUnauthorized = process.env.NFE_DISTRIBUICAO_REJECT_UNAUTHORIZED;
@@ -21,11 +46,15 @@ describe('RealNfeDistribuicaoClient', () => {
       const distribution = client.getTlsTrustOptions(
         new URL('https://www1.nfe.fazenda.gov.br/NFeDistribuicaoDFe/NFeDistribuicaoDFe.asmx')
       );
+      const homologation = client.getTlsTrustOptions(
+        new URL('https://hom1.nfe.fazenda.gov.br/NFeRecepcaoEvento4/NFeRecepcaoEvento4.asmx')
+      );
       const otherPath = client.getTlsTrustOptions(new URL('https://www.nfe.fazenda.gov.br/outro-servico'));
 
       expect(manifestation.rejectUnauthorized).toBe(true);
       expect(manifestation.ca).toHaveLength(rootCertificates.length + 1);
       expect(new X509Certificate(manifestation.ca![rootCertificates.length]).subject).toContain('CN=Root YR');
+      expect(homologation).toEqual({ rejectUnauthorized: true });
       expect(distribution).toEqual({ rejectUnauthorized: false });
       expect(otherPath).toEqual({ rejectUnauthorized: false });
     } finally {
@@ -262,6 +291,75 @@ describe('RealNfeDistribuicaoClient', () => {
 
     expect(signed).toContain(identityElement);
     expect(() => client.validateManifestacaoEventXml(signed)).not.toThrow();
+  });
+
+  it('seleciona o binding SOAP 1.2 e serializa/verifica nfeDadosMsg como string ou elemento XML', () => {
+    type Contract = {
+      operation: 'nfeRecepcaoEvento' | 'nfeRecepcaoEventoNF';
+      soapAction: string;
+      inputShape: 'string' | 'any';
+    };
+    const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
+      parseManifestacaoWsdl(wsdl: string): Contract;
+      buildManifestacaoSoapEnvelope(eventXml: string, contract: Contract): string;
+      validateManifestacaoSoapEnvelope(envelope: string, eventXml: string, contract: Contract, certificatePem: string): void;
+      buildManifestacaoEventXml(params: {
+        cnpjConsulta: string;
+        chaveAcesso: string;
+        tipo: 'ciencia_operacao';
+        sequencia: number;
+        ambiente: NfeAmbiente;
+      }): string;
+      signManifestacaoEvent(xml: string, privateKey: string, certificatePem: string): string;
+    };
+    const anyContract = client.parseManifestacaoWsdl(manifestationWsdl('nfeRecepcaoEventoNF', 'any'));
+    const stringContract = client.parseManifestacaoWsdl(manifestationWsdl('nfeRecepcaoEvento', 'string'));
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    const publicPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const eventXml = client.signManifestacaoEvent(client.buildManifestacaoEventXml({
+      cnpjConsulta: '01861020970',
+      chaveAcesso: '4'.repeat(44),
+      tipo: 'ciencia_operacao',
+      sequencia: 1,
+      ambiente: NfeAmbiente.producao
+    }), privatePem, publicPem);
+    const anyEnvelope = client.buildManifestacaoSoapEnvelope(eventXml, anyContract);
+    const stringEnvelope = client.buildManifestacaoSoapEnvelope(eventXml, stringContract);
+
+    expect(anyContract).toEqual({
+      operation: 'nfeRecepcaoEventoNF',
+      soapAction: 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4/nfeRecepcaoEventoNF',
+      inputShape: 'any'
+    });
+    expect(stringContract.inputShape).toBe('string');
+    expect(anyEnvelope).toContain('<nfeRecepcaoEventoNF xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4">');
+    expect(anyEnvelope).toContain('<nfeDadosMsg xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4"><envEvento');
+    expect(anyEnvelope).not.toContain('xmlns:soap12');
+    expect(stringEnvelope).toContain('&lt;envEvento');
+    expect(() => client.validateManifestacaoSoapEnvelope(anyEnvelope, eventXml, anyContract, publicPem)).not.toThrow();
+    expect(() => client.validateManifestacaoSoapEnvelope(stringEnvelope, eventXml, stringContract, publicPem)).not.toThrow();
+  });
+
+  it('lê o retorno encapsulado pelo alias nfeRecepcaoEventoNF', () => {
+    const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
+      parseManifestacaoResponse(response: string): {
+        cStat: string | null;
+        eventCStat: string | null;
+        nProt: string | null;
+      };
+    };
+    const response = '<nfeRecepcaoEventoNFResponse><nfeRecepcaoEventoNFResult>' +
+      '&lt;retEnvEvento&gt;&lt;cStat&gt;128&lt;/cStat&gt;&lt;xMotivo&gt;Lote processado&lt;/xMotivo&gt;' +
+      '&lt;retEvento&gt;&lt;infEvento&gt;&lt;cStat&gt;135&lt;/cStat&gt;&lt;nProt&gt;142260000000001&lt;/nProt&gt;' +
+      '&lt;/infEvento&gt;&lt;/retEvento&gt;&lt;/retEnvEvento&gt;' +
+      '</nfeRecepcaoEventoNFResult></nfeRecepcaoEventoNFResponse>';
+
+    expect(client.parseManifestacaoResponse(response)).toEqual(expect.objectContaining({
+      cStat: '128',
+      eventCStat: '135',
+      nProt: '142260000000001'
+    }));
   });
 
   it('identifies certificate-loading failures before any manifestation request is sent', async () => {
