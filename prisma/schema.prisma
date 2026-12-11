@@ -593,6 +593,7 @@ model NfeManifestacao {
   cStatLote             String?     @map("c_stat_lote") @db.VarChar(3)
   xMotivoLote           String?     @map("x_motivo_lote") @db.Text
   httpStatus            Int?        @map("http_status")
+  diagnostico           Json?       @db.JsonB
   xmlEventoAssinadoPath String?     @map("xml_evento_assinado_path") @db.Text
   xmlRetornoPath        String?     @map("xml_retorno_path") @db.Text
   justificativa         String?     @db.VarChar(255)

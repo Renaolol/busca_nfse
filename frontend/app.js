@@ -1835,6 +1835,14 @@ function onDocumentClick(event) {
       });
       return;
     }
+    case 'nfe-automation-view-manifestation-response': {
+      const documentId = actionNode.getAttribute('data-document-id') || '';
+      const clientId = actionNode.getAttribute('data-client-id') || '';
+      const manifestationId = actionNode.getAttribute('data-manifestation-id') || '';
+      if (!documentId || !clientId || !manifestationId) return;
+      void loadNfeManifestationSoapResponse(documentId, clientId, manifestationId);
+      return;
+    }
     case 'nfe-science-open': {
       const nfeId = actionNode.getAttribute('data-nfe-id') || '';
       const doc = findNfeById(nfeId);
@@ -6740,16 +6748,39 @@ function renderNfeAutomationPanel() {
   } else if (loaded && selectedControl) {
     const authorized = Boolean(setting?.autorizacaoAtiva && setting?.cienciaAutomatica);
     const pendingRows = pending.length
-      ? pending.map((item) => `<tr>
-          <td>${escapeHtml(item.numeroNfe || '-')}</td>
-          <td>${escapeHtml(formatDateTime(item.dataEmissao))}</td>
-          <td>${statusBadge(item.status || 'Pendente', /falha|rejeitada|erro/i.test(item.status || '') ? 'danger' : 'warning')}</td>
-          <td>${escapeHtml(item.xMotivo || item.cStat || '-')}</td>
-          <td>${escapeHtml(String(item.tentativas ?? 0))}</td>
-          <td>${item.status === 'resultado_indeterminado' && item.documentoId
-            ? `<button class="btn secondary" type="button" data-action="nfe-automation-retry-science" data-document-id="${escapeHtml(item.documentoId)}" data-client-id="${escapeHtml(item.clienteId)}" data-numero-nfe="${escapeHtml(item.numeroNfe || '')}" data-data-emissao="${escapeHtml(item.dataEmissao || '')}" data-ambiente="${escapeHtml(item.ambiente || '')}">Reenviar Ciência</button>`
-            : '-'}</td>
-        </tr>`).join('')
+      ? pending.map((item) => {
+          const latestAttempt = item.ultimaTentativaEnvio || null;
+          const diagnostic = latestAttempt?.diagnostico || null;
+          const stageLabels = {
+            certificate: 'certificado', event_signing: 'assinatura/validação', wsdl: 'leitura do WSDL',
+            communication: 'conexão HTTP', response: 'interpretação da resposta'
+          };
+          const attemptDetails = diagnostic ? [
+            diagnostic.failureStage ? `etapa ${stageLabels[diagnostic.failureStage] || diagnostic.failureStage}` : '',
+            diagnostic.httpStatus != null ? `HTTP ${diagnostic.httpStatus}` : '',
+            diagnostic.requestMayHaveBeenSent === true ? 'requisição pode ter sido enviada' : diagnostic.requestMayHaveBeenSent === false ? 'requisição não enviada' : '',
+            diagnostic.transportErrorCode || '',
+            diagnostic.soapFaultCode ? `SOAP ${diagnostic.soapFaultCode}` : '',
+            diagnostic.soapFaultMessage || '',
+            diagnostic.responseContentType || '',
+            diagnostic.responseBytes != null ? `${diagnostic.responseBytes} bytes` : '',
+            diagnostic.elapsedMs != null ? `${diagnostic.elapsedMs} ms` : ''
+          ].filter(Boolean).join(' · ') : '';
+          return `<tr>
+            <td>${escapeHtml(item.numeroNfe || '-')}</td>
+            <td>${escapeHtml(formatDateTime(item.dataEmissao))}</td>
+            <td>${statusBadge(item.status || 'Pendente', /falha|rejeitada|erro/i.test(item.status || '') ? 'danger' : 'warning')}</td>
+            <td>
+              <div>${escapeHtml(latestAttempt?.xMotivo || item.xMotivo || item.cStat || '-')}</div>
+              ${attemptDetails ? `<small class="row-sub" style="display:block;margin-top:5px;white-space:normal;">${escapeHtml(attemptDetails)}</small>` : ''}
+              ${latestAttempt?.retornoSoapDisponivel ? `<button class="btn ghost" type="button" style="margin-top:6px;" data-action="nfe-automation-view-manifestation-response" data-document-id="${escapeHtml(item.documentoId)}" data-client-id="${escapeHtml(item.clienteId)}" data-manifestation-id="${escapeHtml(latestAttempt.id)}">Ver retorno SOAP</button>` : ''}
+            </td>
+            <td><div>${escapeHtml(String(item.tentativasEnvio ?? 0))} envio(s)</div><small class="row-sub">${escapeHtml(String(item.tentativasRecuperacao ?? item.tentativas ?? 0))} execução(ões) da fila</small></td>
+            <td>${item.status === 'resultado_indeterminado' && item.documentoId
+              ? `<button class="btn secondary" type="button" data-action="nfe-automation-retry-science" data-document-id="${escapeHtml(item.documentoId)}" data-client-id="${escapeHtml(item.clienteId)}" data-numero-nfe="${escapeHtml(item.numeroNfe || '')}" data-data-emissao="${escapeHtml(item.dataEmissao || '')}" data-ambiente="${escapeHtml(item.ambiente || '')}">Reenviar Ciência</button>`
+              : '-'}</td>
+          </tr>`;
+        }).join('')
       : '<tr><td colspan="6"><div class="table-state">Nenhum resumo ou XML pendente neste estabelecimento e ambiente.</div></td></tr>';
     detailsHtml = `
       <div class="nfe-automation-scope">
@@ -6785,7 +6816,7 @@ function renderNfeAutomationPanel() {
       </form>
       <h4 class="card-title" style="margin-top:18px;">Resumos e recuperações (${pending.length})</h4>
       <div class="table-wrap"><table>
-        <thead><tr><th>Número NF-e</th><th>Emissão</th><th>Status</th><th>Detalhe da SEFAZ</th><th>Tentativas</th><th>Ação</th></tr></thead>
+        <thead><tr><th>Número NF-e</th><th>Emissão</th><th>Status</th><th>Diagnóstico da tentativa</th><th>Envios / fila</th><th>Ação</th></tr></thead>
         <tbody>${pendingRows}</tbody>
       </table></div>
     `;
@@ -6879,6 +6910,31 @@ async function loadNfeAutomationData(controlId = state.nfeAutomation.controlId) 
     };
   }
   renderPreservingScroll();
+}
+
+async function loadNfeManifestationSoapResponse(documentId, clientId, manifestationId) {
+  openModal({
+    kind: 'nfe-manifestation-response',
+    documentId,
+    clientId,
+    manifestationId,
+    loading: true,
+    content: '',
+    error: ''
+  });
+  const query = `clienteId=${encodeURIComponent(clientId)}`;
+  try {
+    const content = await apiRequest(
+      `/nfe/${encodeURIComponent(documentId)}/manifestacoes/${encodeURIComponent(manifestationId)}/retorno?${query}`,
+      { cache: false }
+    );
+    if (state.modal?.kind !== 'nfe-manifestation-response' || state.modal.manifestationId !== manifestationId) return;
+    state.modal = { ...state.modal, loading: false, content: String(content || '') };
+  } catch (error) {
+    if (state.modal?.kind !== 'nfe-manifestation-response' || state.modal.manifestationId !== manifestationId) return;
+    state.modal = { ...state.modal, loading: false, error: toErrorMessage(error) };
+  }
+  render();
 }
 
 async function loadNfeAutomationBulkData() {
@@ -13549,6 +13605,8 @@ function renderModal() {
       return renderNfeRetryIndeterminateScienceModal();
     case 'nfe-send-science':
       return renderNfeScienceModal();
+    case 'nfe-manifestation-response':
+      return renderNfeManifestationResponseModal();
     case 'xml-edit-value':
       return renderXmlManualValueModal();
     case 'recover-past-nsus':
@@ -13737,6 +13795,29 @@ function renderNfeScienceModal() {
             ${!result ? `<button class="btn primary" type="submit" ${submitting ? 'disabled' : ''}>${submitting ? 'Enviando...' : 'Autorizar e enviar Ciência'}</button>` : ''}
           </div>
         </form>
+      </div>
+    </div>
+  `;
+}
+
+function renderNfeManifestationResponseModal() {
+  const modal = state.modal;
+  if (modal?.kind !== 'nfe-manifestation-response') return '';
+  return `
+    <div class="overlay" data-action="overlay-close">
+      <div class="modal" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <h3 class="modal-title">Retorno SOAP da tentativa</h3>
+          <p class="modal-subtitle">Documento ${escapeHtml(modal.documentId)} · tentativa ${escapeHtml(modal.manifestationId)}</p>
+        </div>
+        <div class="modal-body">
+          ${modal.loading ? '<div class="table-state">Carregando retorno arquivado...</div>' : ''}
+          ${modal.error ? `<div class="table-state error">${escapeHtml(modal.error)}</div>` : ''}
+          ${!modal.loading && !modal.error ? `<pre class="xml-viewer">${escapeHtml(modal.content || 'Retorno SOAP vazio.')}</pre>` : ''}
+        </div>
+        <div class="modal-footer">
+          <button class="btn secondary" type="button" data-action="close-modal">Fechar</button>
+        </div>
       </div>
     </div>
   `;

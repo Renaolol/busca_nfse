@@ -27,7 +27,7 @@ describe('NfeManifestacaoService', () => {
 
   const prisma = {
     nfeDocumento: { findFirst: jest.fn(), findMany: jest.fn() },
-    nfeManifestacao: { findMany: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+    nfeManifestacao: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
     nfeEvento: { findMany: jest.fn() },
     certificado: { findMany: jest.fn() },
     clienteEstabelecimento: { findFirst: jest.fn(), findMany: jest.fn() },
@@ -75,6 +75,7 @@ describe('NfeManifestacaoService', () => {
     process.env.NFE_DISTRIBUICAO_CLIENT_MODE = 'real';
     prisma.nfeDocumento.findFirst.mockResolvedValue({ ...document, estabelecimento: { ...document.estabelecimento }, eventos: [] });
     prisma.nfeManifestacao.findMany.mockResolvedValue([]);
+    prisma.nfeManifestacao.findFirst.mockResolvedValue(null);
     prisma.nfeManifestacao.findUnique.mockResolvedValue(null);
     prisma.nfeManifestacao.updateMany.mockResolvedValue({ count: 1 });
     prisma.nfeEvento.findMany.mockResolvedValue([]);
@@ -218,6 +219,60 @@ describe('NfeManifestacaoService', () => {
     expect(storage.putObject).toHaveBeenCalledTimes(2);
     expect(JSON.stringify(logger.mock.calls)).not.toContain('01861020970');
     expect(JSON.stringify(logger.mock.calls)).not.toContain(validAccessKey);
+  });
+
+  it('grava diagnostico e SOAP bruto quando a tentativa recebe HTTP 500 sem cStat', async () => {
+    const logger = jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
+    const responseXml = '<s:Envelope><s:Body><s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code>' +
+      '<s:Reason><s:Text>Falha temporaria do autorizador</s:Text></s:Reason></s:Fault></s:Body></s:Envelope>';
+    const diagnostics = {
+      failureStage: 'response' as const,
+      requestMayHaveBeenSent: true,
+      httpStatus: 500,
+      transportErrorCode: null,
+      soapOperation: 'nfeRecepcaoEventoNF',
+      responseContentType: 'application/soap+xml; charset=utf-8',
+      responseBytes: Buffer.byteLength(responseXml, 'utf8'),
+      soapFaultCode: 's:Receiver',
+      soapFaultMessage: 'Falha temporaria do autorizador',
+      elapsedMs: 421
+    };
+    (client.sendManifestacao as jest.Mock).mockRejectedValueOnce(new NfeManifestacaoClientError(
+      'Resposta SOAP de manifestacao sem cStat (HTTP 500); SOAP Fault (s:Receiver): Falha temporaria do autorizador.',
+      true,
+      'response',
+      '<evento-assinado />',
+      responseXml,
+      diagnostics
+    ));
+
+    const result = await service.registrar('doc-1', dto() as any, 'user-1');
+
+    expect(result).toMatchObject({
+      status: 'resultado_indeterminado',
+      httpStatus: 500,
+      artefatosSalvos: true,
+      retornoSoapDisponivel: true,
+      diagnostico: {
+        failureStage: 'response',
+        requestMayHaveBeenSent: true,
+        httpStatus: 500,
+        soapOperation: 'nfeRecepcaoEventoNF',
+        soapFaultCode: 's:Receiver',
+        soapFaultMessage: 'Falha temporaria do autorizador'
+      }
+    });
+    expect(prisma.nfeManifestacao.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        httpStatus: 500,
+        diagnostico: expect.objectContaining({ failureStage: 'response', responseBytes: Buffer.byteLength(responseXml, 'utf8') }),
+        xmlRetornoPath: 'nfe/manifestacoes/manifest-1/retorno-soap.xml'
+      })
+    }));
+    expect(storage.putObject).toHaveBeenCalledWith('nfe/manifestacoes/manifest-1/retorno-soap.xml', responseXml);
+    expect(JSON.stringify(logger.mock.calls)).not.toContain('01861020970');
+    expect(JSON.stringify(logger.mock.calls)).not.toContain(validAccessKey);
+    expect(JSON.stringify(logger.mock.calls)).toContain('nfe_manifestacao_attempt');
   });
 
   it('uses a certificate linked to another active property of the same rural producer', async () => {
@@ -534,6 +589,57 @@ describe('NfeManifestacaoService', () => {
           expect.objectContaining({ vinculos: expect.objectContaining({ some: expect.objectContaining({ clienteId: 'cliente-1', tipoRelacao: 'recebida' }) }) })
         ]),
         xmlRecuperacoes: { none: { clienteId: 'cliente-1' } }
+      })
+    }));
+  });
+
+  it('lists SEFAZ diagnostics and separates manifestation sends from recovery executions', async () => {
+    const createdAt = new Date();
+    prisma.nfeXmlRecuperacao.findMany.mockResolvedValueOnce([{
+      id: 'task-1', nfeDocumentoId: 'doc-1', clienteId: 'cliente-1', estabelecimentoId: 'estab-1',
+      ambiente: NfeAmbiente.producao, status: 'resultado_indeterminado', tentativas: 4,
+      proximaTentativaEm: null, ultimaTentativaEm: createdAt, cStat: null,
+      xMotivo: 'Resposta SOAP de manifestacao sem cStat (HTTP 500).',
+      nfeDocumento: {
+        id: 'doc-1', numeroNfe: '5307', dataEmissao: createdAt,
+        schemaDoc: 'resNFe_v1.01.xsd', resumoDisponivel: true, xmlCompletoDisponivel: false
+      }
+    }]);
+    prisma.nfeDocumento.findMany.mockResolvedValueOnce([]);
+    prisma.nfeManifestacao.findMany.mockResolvedValueOnce([{
+      id: 'manifest-1', nfeDocumentoId: 'doc-1', estabelecimentoId: 'estab-1',
+      status: 'resultado_indeterminado', cStat: null, httpStatus: 500,
+      xMotivo: 'Resposta SOAP de manifestacao sem cStat (HTTP 500).',
+      diagnostico: {
+        failureStage: 'response', requestMayHaveBeenSent: true, httpStatus: 500,
+        soapOperation: 'nfeRecepcaoEventoNF', soapFaultCode: 's:Receiver',
+        soapFaultMessage: 'Falha temporaria do autorizador', responseBytes: 512, elapsedMs: 400
+      },
+      xmlRetornoPath: 'nfe/manifestacoes/manifest-1/retorno-soap.xml', createdAt
+    }]);
+
+    const result = await service.listAutomaticRecoveryItems({ clienteId: 'cliente-1', estabelecimentoId: 'estab-1' } as any);
+
+    expect(result[0]).toMatchObject({
+      tentativasEnvio: 1,
+      tentativasRecuperacao: 4,
+      ultimaTentativaEnvio: {
+        id: 'manifest-1', httpStatus: 500, retornoSoapDisponivel: true,
+        diagnostico: { failureStage: 'response', soapFaultCode: 's:Receiver', responseBytes: 512 }
+      }
+    });
+  });
+
+  it('returns an archived SOAP response only inside its tenant and document scope', async () => {
+    prisma.nfeManifestacao.findFirst.mockResolvedValueOnce({ xmlRetornoPath: 'nfe/manifestacoes/manifest-1/retorno-soap.xml' });
+    storage.getObject.mockResolvedValueOnce(Buffer.from('<soap:Fault />', 'utf8'));
+
+    const response = await service.getManifestationSoapResponse('doc-1', 'manifest-1', 'cliente-1');
+
+    expect(response).toBe('<soap:Fault />');
+    expect(prisma.nfeManifestacao.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        id: 'manifest-1', nfeDocumentoId: 'doc-1', clienteId: 'cliente-1', estabelecimentoId: 'estab-1'
       })
     }));
   });

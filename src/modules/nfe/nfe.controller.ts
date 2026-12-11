@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Post, Put, Query, Req } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { ClienteScopeQueryDto } from '../../common/dto/cliente-scope-query.dto';
@@ -137,6 +137,7 @@ export class NfeController {
       certificadoId: { type: 'string', nullable: true }, cpfCnpjDestinatario: { type: 'string', nullable: true }, usuarioId: { type: 'string', nullable: true },
       status: { type: 'string' }, cStat: { type: 'string', nullable: true }, xMotivo: { type: 'string', nullable: true }, nProt: { type: 'string', nullable: true },
       cStatLote: { type: 'string', nullable: true }, xMotivoLote: { type: 'string', nullable: true }, httpStatus: { type: 'integer', nullable: true },
+      diagnostico: { type: 'object', nullable: true, additionalProperties: true }, retornoSoapDisponivel: { type: 'boolean' },
       justificativa: { type: 'string', nullable: true }, autorizacaoExpressaEm: { type: 'string', format: 'date-time', nullable: true },
       enviadoEm: { type: 'string', format: 'date-time', nullable: true }, processadoEm: { type: 'string', format: 'date-time', nullable: true },
       createdAt: { type: 'string', format: 'date-time' }, origem: { type: 'string', enum: ['notasync', 'distribuicao'] }
@@ -145,6 +146,23 @@ export class NfeController {
   @TenantScope({ source: 'query', key: 'clienteId', required: true })
   getManifestacoes(@Param('id') id: string, @Query() query: ClienteScopeQueryDto) {
     return this.nfeManifestacaoService.getHistory(id, query.clienteId);
+  }
+
+  @Get(':id/manifestacoes/:manifestacaoId/retorno')
+  @Roles('admin')
+  @Header('Content-Type', 'application/xml; charset=utf-8')
+  @Header('Content-Disposition', 'inline; filename="manifestacao-retorno.xml"')
+  @Header('Cache-Control', 'no-store')
+  @ApiQuery({ name: 'clienteId', required: true, type: String })
+  @ApiOperation({ summary: 'Lê o retorno SOAP arquivado de uma tentativa de manifestação, no escopo do cliente.' })
+  @ApiOkResponse({ description: 'Retorno SOAP/XML da tentativa.' })
+  @TenantScope({ source: 'query', key: 'clienteId', required: true })
+  getManifestacaoRetorno(
+    @Param('id') id: string,
+    @Param('manifestacaoId') manifestacaoId: string,
+    @Query() query: ClienteScopeQueryDto
+  ) {
+    return this.nfeManifestacaoService.getManifestationSoapResponse(id, manifestacaoId, query.clienteId);
   }
 
   @Post(':id/manifestacoes/reconciliar')
@@ -171,6 +189,7 @@ export class NfeController {
     status: { type: 'string', enum: ['registrada', 'registrada_sem_vinculo', 'rejeitada', 'falha_local', 'resultado_indeterminado', 'enviando'] },
     cStat: { type: 'string', nullable: true }, xMotivo: { type: 'string', nullable: true }, nProt: { type: 'string', nullable: true },
     cStatLote: { type: 'string', nullable: true }, xMotivoLote: { type: 'string', nullable: true }, httpStatus: { type: 'integer', nullable: true },
+    diagnostico: { type: 'object', nullable: true, additionalProperties: true }, retornoSoapDisponivel: { type: 'boolean' },
     certificadoId: { type: 'string', nullable: true }, cpfCnpjDestinatario: { type: 'string', nullable: true }, usuarioId: { type: 'string', nullable: true },
     artefatosSalvos: { type: 'boolean' },
     recuperacao: { type: 'object', nullable: true, properties: {
@@ -220,10 +239,17 @@ export class NfeController {
 
   @Get('automacao/pendencias')
   @Roles('admin')
-  @ApiOkResponse({ schema: { type: 'array', items: { type: 'object', additionalProperties: true } } })
+  @ApiOkResponse({ schema: { type: 'array', items: { type: 'object', additionalProperties: true, properties: {
+    tentativasEnvio: { type: 'integer', description: 'Quantidade de tentativas SOAP de manifestação registradas.' },
+    tentativasRecuperacao: { type: 'integer', description: 'Quantidade de execuções da fila de recuperação de XML.' },
+    ultimaTentativaEnvio: { type: 'object', nullable: true, properties: {
+      id: { type: 'string', format: 'uuid' }, status: { type: 'string' }, httpStatus: { type: 'integer', nullable: true },
+      retornoSoapDisponivel: { type: 'boolean' }, diagnostico: { type: 'object', nullable: true, additionalProperties: true }
+    } }
+  } } } })
   @ApiOperation({
     summary: 'Lista resumos, Ciências e recuperações XML pendentes no escopo do cliente.',
-    description: 'Cada item inclui última tentativa, próxima tentativa, cStat/xMotivo e status detalhado para o cliente e estabelecimento vinculados ao documento. Estados de certificado distinguem ausência, inatividade, expiração, titular incompatível e arquivo/storage indisponível. Ciência aguardando autorização fica parada até consentimento expresso; estados de certificado elegíveis são reavaliados automaticamente após seis horas.'
+    description: 'Cada item inclui ultima tentativa, proxima tentativa, cStat/xMotivo e status detalhado para o cliente e estabelecimento vinculados ao documento. tentativasEnvio conta os envios SOAP reais; tentativasRecuperacao conta execucoes da fila de recuperacao de XML. ultimaTentativaEnvio.diagnostico informa etapa, se o POST pode ter sido enviado, HTTP, erro de transporte, Fault SOAP e duracao; retornoSoapDisponivel indica se a resposta foi arquivada para consulta pelo endpoint de retorno. Estados de certificado distinguem ausencia, inatividade, expiracao, titular incompativel e arquivo/storage indisponivel. Ciencia aguardando autorizacao fica parada ate consentimento expresso; estados de certificado elegiveis sao reavaliados automaticamente apos seis horas.'
   })
   @TenantScope({ source: 'query', key: 'clienteId', required: true })
   getAutomacaoPendencias(@Query() query: NfeAutomacaoQueryDto) {

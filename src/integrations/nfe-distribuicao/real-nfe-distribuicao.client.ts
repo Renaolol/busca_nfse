@@ -20,6 +20,7 @@ import {
   NFE_MANIFESTACAO_EVENT_CODES,
   NfeManifestacaoClient,
   NfeManifestacaoClientError,
+  NfeManifestacaoDiagnostics,
   NfeManifestacaoResult,
   NfeManifestacaoTipo
 } from './nfe-manifestacao.types';
@@ -185,6 +186,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
     ambiente: NfeAmbiente;
     certificateId: string;
   }): Promise<NfeManifestacaoResult> {
+    const startedAt = Date.now();
     let pem: PemCredentials;
     let eventXml: string | undefined;
     let url: URL;
@@ -193,7 +195,10 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       const pfx = await this.getPfxCredentials(certificate);
       pem = await this.convertPfxToPemCredentials(pfx.pfx, pfx.passphrase);
     } catch (error) {
-      throw new NfeManifestacaoClientError(this.toErrorMessage(error), false, 'certificate');
+      throw new NfeManifestacaoClientError(
+        this.toErrorMessage(error), false, 'certificate', undefined, undefined,
+        this.buildManifestacaoDiagnostics('certificate', false, startedAt, { error })
+      );
     }
     try {
       const unsignedEvent = this.buildManifestacaoEventXml(params);
@@ -201,14 +206,20 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       await this.validateManifestacaoEventXml(eventXml);
       url = this.buildManifestacaoUrl(params.ambiente);
     } catch (error) {
-      throw new NfeManifestacaoClientError(this.toErrorMessage(error), false, 'event_signing', eventXml);
+      throw new NfeManifestacaoClientError(
+        this.toErrorMessage(error), false, 'event_signing', eventXml, undefined,
+        this.buildManifestacaoDiagnostics('event_signing', false, startedAt, { error })
+      );
     }
 
     let contract: ManifestacaoWsdlContract;
     try {
       contract = await this.loadManifestacaoWsdlContract(url, pem);
     } catch (error) {
-      throw new NfeManifestacaoClientError(this.toErrorMessage(error), false, 'wsdl', eventXml);
+      throw new NfeManifestacaoClientError(
+        this.toErrorMessage(error), false, 'wsdl', eventXml, undefined,
+        this.buildManifestacaoDiagnostics('wsdl', false, startedAt, { error })
+      );
     }
 
     let soapEnvelope: string;
@@ -216,7 +227,10 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       soapEnvelope = this.buildManifestacaoSoapEnvelope(eventXml, contract);
       this.validateManifestacaoSoapEnvelope(soapEnvelope, eventXml, contract, pem.cert);
     } catch (error) {
-      throw new NfeManifestacaoClientError(this.toErrorMessage(error), false, 'event_signing', eventXml);
+      throw new NfeManifestacaoClientError(
+        this.toErrorMessage(error), false, 'event_signing', eventXml, undefined,
+        this.buildManifestacaoDiagnostics('event_signing', false, startedAt, { error, soapAction: contract.operation })
+      );
     }
 
     let response: { statusCode: number; headers: IncomingHttpHeaders; body: string };
@@ -233,28 +247,46 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
         soapEnvelope
       );
     } catch (error) {
-      throw new NfeManifestacaoClientError(this.toErrorMessage(error), true, 'communication', eventXml);
+      throw new NfeManifestacaoClientError(
+        this.toErrorMessage(error), true, 'communication', eventXml, undefined,
+        this.buildManifestacaoDiagnostics('communication', true, startedAt, { error, soapAction: contract.operation })
+      );
     }
     let parsed: Omit<NfeManifestacaoResult, 'statusCode'>;
     try {
       parsed = this.parseManifestacaoResponse(response.body);
     } catch (error) {
-      throw new NfeManifestacaoClientError(this.toErrorMessage(error), true, 'response', eventXml, response.body);
+      const diagnostics = this.buildManifestacaoDiagnostics('response', true, startedAt, {
+        error,
+        soapAction: contract.operation,
+        response
+      });
+      throw new NfeManifestacaoClientError(this.manifestacaoResponseErrorMessage(error, response.statusCode, diagnostics), true, 'response', eventXml, response.body, diagnostics);
     }
 
     if (!parsed.cStat) {
+      const diagnostics = this.buildManifestacaoDiagnostics('response', true, startedAt, {
+        soapAction: contract.operation,
+        response
+      });
       throw new NfeManifestacaoClientError(
-        `Resposta SOAP de manifestacao sem cStat (HTTP ${response.statusCode}).`,
+        this.manifestacaoResponseErrorMessage(null, response.statusCode, diagnostics),
         true,
         'response',
         eventXml,
-        response.body
+        response.body,
+        diagnostics
       );
     }
 
+    const diagnostics = this.buildManifestacaoDiagnostics(null, true, startedAt, {
+      soapAction: contract.operation,
+      response
+    });
     return {
       statusCode: response.statusCode,
       ...parsed,
+      diagnostics,
       signedEventXml: eventXml,
       responseXml: response.body
     };
@@ -787,6 +819,68 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       eventXMotivo: this.extractFirstTagText(eventInfo, 'xMotivo') ?? null,
       nProt: this.extractFirstTagText(eventInfo, 'nProt') ?? null
     };
+  }
+
+  private buildManifestacaoDiagnostics(
+    failureStage: NfeManifestacaoDiagnostics['failureStage'],
+    requestMayHaveBeenSent: boolean,
+    startedAt: number,
+    options: {
+      error?: unknown;
+      soapAction?: string;
+      response?: { statusCode: number; headers: IncomingHttpHeaders; body: string };
+    } = {}
+  ): NfeManifestacaoDiagnostics {
+    const soapFault = options.response ? this.extractManifestacaoSoapFault(options.response.body) : null;
+    const contentTypeHeader = options.response?.headers['content-type'];
+    const contentType = Array.isArray(contentTypeHeader) ? contentTypeHeader[0] : contentTypeHeader;
+    return {
+      failureStage,
+      requestMayHaveBeenSent,
+      httpStatus: options.response?.statusCode ?? null,
+      transportErrorCode: this.getErrorCode(options.error),
+      soapOperation: options.soapAction ?? null,
+      responseContentType: contentType?.slice(0, 160) ?? null,
+      responseBytes: options.response ? Buffer.byteLength(options.response.body, 'utf8') : null,
+      soapFaultCode: soapFault?.code ?? null,
+      soapFaultMessage: soapFault?.message ?? null,
+      elapsedMs: Math.max(0, Date.now() - startedAt)
+    };
+  }
+
+  private extractManifestacaoSoapFault(response: string): { code: string | null; message: string | null } | null {
+    const fault = response.match(/<(?:\w+:)?Fault\b[^>]*>[\s\S]*?<\/(?:\w+:)?Fault>/i)?.[0];
+    if (!fault) return null;
+    return {
+      code: this.extractFirstTagText(fault, 'faultcode') ?? this.extractFirstTagText(fault, 'Value') ?? null,
+      message: this.extractFirstTagText(fault, 'faultstring') ?? this.extractFirstTagText(fault, 'Text') ?? null
+    };
+  }
+
+  private manifestacaoResponseErrorMessage(
+    error: unknown,
+    httpStatus: number,
+    diagnostics: NfeManifestacaoDiagnostics
+  ): string {
+    const parseMessage = error ? `: ${this.toErrorMessage(error)}` : '';
+    const faultCode = diagnostics.soapFaultCode ? ` (${diagnostics.soapFaultCode})` : '';
+    const faultMessage = diagnostics.soapFaultMessage ? `: ${diagnostics.soapFaultMessage}` : '';
+    const fault = diagnostics.soapFaultMessage || diagnostics.soapFaultCode
+      ? `; SOAP Fault${faultCode}${faultMessage}`
+      : '';
+    return `Resposta SOAP de manifestacao sem cStat (HTTP ${httpStatus})${parseMessage}${fault}.`;
+  }
+
+  private getErrorCode(error: unknown): string | null {
+    let current = error;
+    for (let depth = 0; depth < 3 && current && typeof current === 'object'; depth += 1) {
+      const candidate = current as { code?: unknown; cause?: unknown };
+      if (typeof candidate.code === 'string' && /^[A-Z0-9_-]{2,80}$/i.test(candidate.code)) {
+        return candidate.code;
+      }
+      current = candidate.cause;
+    }
+    return null;
   }
 
   private buildRequestXml(params: {

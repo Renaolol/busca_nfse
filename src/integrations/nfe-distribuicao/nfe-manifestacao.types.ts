@@ -13,6 +13,26 @@ export const NFE_MANIFESTACAO_EVENT_CODES: Record<NfeManifestacaoTipo, string> =
   operacao_nao_realizada: '210240'
 };
 
+export type NfeManifestacaoFailureStage =
+  | 'certificate'
+  | 'event_signing'
+  | 'wsdl'
+  | 'communication'
+  | 'response';
+
+export interface NfeManifestacaoDiagnostics {
+  failureStage: NfeManifestacaoFailureStage | null;
+  requestMayHaveBeenSent: boolean;
+  httpStatus: number | null;
+  transportErrorCode: string | null;
+  soapOperation: string | null;
+  responseContentType: string | null;
+  responseBytes: number | null;
+  soapFaultCode: string | null;
+  soapFaultMessage: string | null;
+  elapsedMs: number;
+}
+
 export interface NfeManifestacaoResult {
   statusCode: number;
   cStat: string | null;
@@ -20,6 +40,7 @@ export interface NfeManifestacaoResult {
   eventCStat: string | null;
   eventXMotivo: string | null;
   nProt: string | null;
+  diagnostics?: NfeManifestacaoDiagnostics;
   signedEventXml?: string;
   responseXml?: string;
 }
@@ -42,7 +63,8 @@ export class NfeManifestacaoClientError extends Error {
     readonly requestMayHaveBeenSent: boolean,
     readonly failureStage?: 'certificate' | 'event_signing' | 'wsdl' | 'communication' | 'response',
     readonly signedEventXml?: string,
-    readonly responseXml?: string
+    readonly responseXml?: string,
+    readonly diagnostics?: NfeManifestacaoDiagnostics
   ) {
     super(message);
     this.name = 'NfeManifestacaoClientError';

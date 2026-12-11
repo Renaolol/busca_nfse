@@ -8,6 +8,7 @@ import {
   NFE_MANIFESTACAO_EVENT_CODES,
   NfeManifestacaoClient,
   NfeManifestacaoClientError,
+  NfeManifestacaoDiagnostics,
   NfeManifestacaoResult,
   NfeManifestacaoTipo
 } from '../../integrations/nfe-distribuicao/nfe-manifestacao.types';
@@ -316,8 +317,62 @@ export class NfeManifestacaoService {
       }
       })
       : [];
+
+    const allPendingDocuments = [...queued, ...unqueuedSummaries.map((document) => {
+      const link = (document as typeof document & { vinculos?: Array<any> }).vinculos?.[0];
+      return {
+        documentoId: document.id,
+        clienteId: link?.clienteId ?? document.clienteId,
+        estabelecimentoId: link?.estabelecimentoId ?? document.estabelecimentoId
+      };
+    })];
+    const documentIds = [...new Set(allPendingDocuments.map((item) => item.documentoId))];
+    const manifestationAttempts = documentIds.length
+      ? await this.prisma.nfeManifestacao.findMany({
+          where: {
+            nfeDocumentoId: { in: documentIds },
+            clienteId: query.clienteId,
+            ...(query.estabelecimentoId ? { estabelecimentoId: query.estabelecimentoId } : {})
+          },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            id: true, nfeDocumentoId: true, estabelecimentoId: true, status: true, cStat: true,
+            xMotivo: true, httpStatus: true, diagnostico: true, xmlRetornoPath: true, createdAt: true
+          }
+        })
+      : [];
+    const manifestationAttemptsByScope = new Map<string, {
+      count: number;
+      latest: (typeof manifestationAttempts)[number] | null;
+    }>();
+    for (const attempt of manifestationAttempts) {
+      const key = `${attempt.nfeDocumentoId}|${attempt.estabelecimentoId}`;
+      const current = manifestationAttemptsByScope.get(key) ?? { count: 0, latest: null };
+      current.count += 1;
+      if (!current.latest) current.latest = attempt;
+      manifestationAttemptsByScope.set(key, current);
+    }
+    const attachAttemptDiagnostics = <T extends { documentoId: string; estabelecimentoId: string; tentativas?: number }>(item: T) => {
+      const stats = manifestationAttemptsByScope.get(`${item.documentoId}|${item.estabelecimentoId}`);
+      const latest = stats?.latest;
+      return {
+        ...item,
+        tentativasRecuperacao: item.tentativas ?? 0,
+        tentativasEnvio: stats?.count ?? 0,
+        ultimaTentativaEnvio: latest ? {
+          id: latest.id,
+          status: latest.status,
+          cStat: latest.cStat,
+          httpStatus: latest.httpStatus,
+          xMotivo: this.sanitizeSefazText(latest.xMotivo),
+          diagnostico: this.toPublicManifestationDiagnostics(latest.diagnostico),
+          retornoSoapDisponivel: Boolean(latest.xmlRetornoPath),
+          createdAt: latest.createdAt
+        } : null
+      };
+    };
     return [
-      ...queued,
+      ...queued.map(attachAttemptDiagnostics),
       ...unqueuedSummaries.map((document) => {
         const link = (document as typeof document & { vinculos?: Array<any> }).vinculos?.[0];
         return {
@@ -338,7 +393,7 @@ export class NfeManifestacaoService {
         resumoDisponivel: document.resumoDisponivel,
         xmlCompletoDisponivel: document.xmlCompletoDisponivel
         };
-      })
+      }).map(attachAttemptDiagnostics)
     ];
   }
 
@@ -350,14 +405,17 @@ export class NfeManifestacaoService {
       select: {
         id: true, nfeDocumentoId: true, estabelecimentoId: true, ambiente: true, tipoEvento: true,
         certificadoId: true, cpfCnpjDestinatario: true, usuarioId: true, status: true, cStat: true, xMotivo: true, nProt: true,
-        cStatLote: true, xMotivoLote: true, httpStatus: true, enviadoEm: true, processadoEm: true, createdAt: true,
+        cStatLote: true, xMotivoLote: true, httpStatus: true, diagnostico: true, xmlRetornoPath: true,
+        enviadoEm: true, processadoEm: true, createdAt: true,
         nfeDocumento: { select: { numeroNfe: true, dataEmissao: true } }
       }
     });
-    return rows.map((item) => ({
+    return rows.map(({ diagnostico, xmlRetornoPath, ...item }) => ({
       ...item,
       xMotivo: this.sanitizeSefazText(item.xMotivo),
-      xMotivoLote: this.sanitizeSefazText(item.xMotivoLote)
+      xMotivoLote: this.sanitizeSefazText(item.xMotivoLote),
+      diagnostico: this.toPublicManifestationDiagnostics(diagnostico),
+      retornoSoapDisponivel: Boolean(xmlRetornoPath)
     }));
   }
 
@@ -649,6 +707,8 @@ export class NfeManifestacaoService {
         cStatLote: true,
         xMotivoLote: true,
         httpStatus: true,
+        diagnostico: true,
+        xmlRetornoPath: true,
         justificativa: true,
         autorizacaoExpressaEm: true,
         enviadoEm: true,
@@ -673,7 +733,12 @@ export class NfeManifestacaoService {
         createdAt: item.createdAt,
         origem: 'distribuicao'
       }));
-    const appHistory = history.map((item) => ({ ...item, origem: 'notasync' }));
+    const appHistory = history.map(({ diagnostico, xmlRetornoPath, ...item }) => ({
+      ...item,
+      diagnostico: this.toPublicManifestationDiagnostics(diagnostico),
+      retornoSoapDisponivel: Boolean(xmlRetornoPath),
+      origem: 'notasync'
+    }));
     const mergedHistory = [...appHistory, ...officialEvents]
       .sort((a, b) => new Date(a.processadoEm || a.createdAt || 0).getTime() - new Date(b.processadoEm || b.createdAt || 0).getTime());
     const hasAcceptedManifestation = mergedHistory.some((item) => item.status === 'registrada');
@@ -701,8 +766,27 @@ export class NfeManifestacaoService {
       xmlCompletoDisponivel: document.xmlCompletoDisponivel,
       manifestacaoConclusivaPendente: hasAcceptedScience && !hasAcceptedFinal && Boolean(conclusiveDeadline),
       prazoManifestacaoConclusiva: hasAcceptedScience && !hasAcceptedFinal ? conclusiveDeadline : null,
-      historico: mergedHistory.map((item) => ({ ...item, xMotivo: this.sanitizeSefazText(item.xMotivo) }))
+      historico: mergedHistory.map((item) => ({
+        ...item,
+        xMotivo: this.sanitizeSefazText(item.xMotivo),
+        xMotivoLote: this.sanitizeSefazText('xMotivoLote' in item ? item.xMotivoLote : null)
+      }))
     };
+  }
+
+  async getManifestationSoapResponse(documentId: string, manifestationId: string, clienteId: string): Promise<string> {
+    const document = await this.getDocumentOrThrow(documentId, clienteId);
+    const attempt = await this.prisma.nfeManifestacao.findFirst({
+      where: {
+        id: manifestationId,
+        nfeDocumentoId: document.id,
+        clienteId: document.clienteId,
+        estabelecimentoId: document.estabelecimentoId
+      },
+      select: { xmlRetornoPath: true }
+    });
+    if (!attempt?.xmlRetornoPath) throw new NotFoundException('Retorno SOAP nao encontrado para esta tentativa.');
+    return (await this.storage.getObject(attempt.xmlRetornoPath)).toString('utf8');
   }
 
   async reconcileImportedManifestations(documentId: string, clienteId: string) {
@@ -930,6 +1014,7 @@ export class NfeManifestacaoService {
         ? 'falha_local'
         : 'resultado_indeterminado';
       const clientError = error instanceof NfeManifestacaoClientError ? error : null;
+      const diagnostics = this.getManifestationDiagnostics(error);
       const artifacts = await this.persistManifestationArtifacts(
         attempt.id,
         clientError?.signedEventXml,
@@ -940,12 +1025,14 @@ export class NfeManifestacaoService {
         data: {
           status,
           xMotivo: artifacts.error ? `${message} Artefatos fiscais nao puderam ser arquivados.` : message,
+          httpStatus: diagnostics.httpStatus,
+          diagnostico: this.toManifestationDiagnosticsJson(diagnostics),
           xmlEventoAssinadoPath: artifacts.xmlEventoAssinadoPath,
           xmlRetornoPath: artifacts.xmlRetornoPath,
           processadoEm: new Date()
         }
       });
-      this.logSafeResult(dto.tipo, document.ambiente, null, null, null, status, message);
+      this.logSafeResult(dto.tipo, document.ambiente, diagnostics.httpStatus, null, null, status, message, attempt.id, diagnostics);
       return { ...this.toPublicResult(updated), artefatosSalvos: !artifacts.error };
     }
 
@@ -970,6 +1057,7 @@ export class NfeManifestacaoService {
         cStatLote: response.cStat,
         xMotivoLote: this.sanitizeSefazText(response.xMotivo),
         httpStatus: response.statusCode,
+        diagnostico: this.toManifestationDiagnosticsJson(response.diagnostics),
         xmlEventoAssinadoPath: artifacts.xmlEventoAssinadoPath,
         xmlRetornoPath: artifacts.xmlRetornoPath,
         processadoEm: new Date()
@@ -997,7 +1085,10 @@ export class NfeManifestacaoService {
       await this.scheduleXmlRecovery(document.id, document.clienteId, document.estabelecimentoId);
     }
 
-    this.logSafeResult(dto.tipo, document.ambiente, response.statusCode, response.cStat, response.eventCStat, status, response.eventXMotivo ?? response.xMotivo);
+    this.logSafeResult(
+      dto.tipo, document.ambiente, response.statusCode, response.cStat, response.eventCStat, status,
+      response.eventXMotivo ?? response.xMotivo, attempt.id, response.diagnostics
+    );
     return {
       ...this.toPublicResult(updated),
       artefatosSalvos: !artifacts.error,
@@ -1104,30 +1195,57 @@ export class NfeManifestacaoService {
       });
       const accepted = response.statusCode === 200 && response.cStat === '128' && ['135', '136'].includes(response.eventCStat || '');
       const status = accepted ? response.eventCStat === '135' ? 'registrada' : 'registrada_sem_vinculo' : 'rejeitada';
+      const artifacts = await this.persistManifestationArtifacts(attempt.id, response.signedEventXml, response.responseXml);
       const updated = await this.prisma.nfeManifestacao.update({
         where: { id: attempt.id },
         data: {
           status,
           cStat: response.eventCStat ?? response.cStat,
-          xMotivo: this.sanitizeSefazText(response.eventXMotivo ?? response.xMotivo),
+          xMotivo: artifacts.error
+            ? `${this.sanitizeSefazText(response.eventXMotivo ?? response.xMotivo) ?? 'Retorno recebido da SEFAZ.'} Artefatos fiscais nao puderam ser arquivados.`
+            : this.sanitizeSefazText(response.eventXMotivo ?? response.xMotivo),
+          cStatLote: response.cStat,
+          xMotivoLote: this.sanitizeSefazText(response.xMotivo),
           nProt: response.nProt,
+          httpStatus: response.statusCode,
+          diagnostico: this.toManifestationDiagnosticsJson(response.diagnostics),
+          xmlEventoAssinadoPath: artifacts.xmlEventoAssinadoPath,
+          xmlRetornoPath: artifacts.xmlRetornoPath,
           processadoEm: new Date()
         }
       });
-      this.logSafeResult('ciencia_operacao', document.ambiente, response.statusCode, response.cStat, response.eventCStat, status, response.eventXMotivo ?? response.xMotivo);
+      this.logSafeResult(
+        'ciencia_operacao', document.ambiente, response.statusCode, response.cStat, response.eventCStat, status,
+        response.eventXMotivo ?? response.xMotivo, attempt.id, response.diagnostics
+      );
       if (status === 'registrada') await this.scheduleXmlRecovery(document.id, document.clienteId, document.estabelecimentoId);
       return { status, cStat: updated.cStat, xMotivo: this.sanitizeSefazText(updated.xMotivo) };
     } catch (error) {
       const status = error instanceof NfeManifestacaoClientError && !error.requestMayHaveBeenSent ? 'falha_local' : 'resultado_indeterminado';
       const certificateUnavailable = error instanceof NfeManifestacaoClientError && error.failureStage === 'certificate';
+      const clientError = error instanceof NfeManifestacaoClientError ? error : null;
+      const diagnostics = this.getManifestationDiagnostics(error);
       const safeMessage = certificateUnavailable
         ? 'O certificado cadastrado não pôde ser carregado ou descriptografado pelo serviço de manifestação. Verifique o arquivo protegido e a senha cadastrada; nenhum evento foi transmitido.'
         : this.toSafeErrorMessage(error);
+      const artifacts = await this.persistManifestationArtifacts(
+        attempt.id,
+        clientError?.signedEventXml,
+        clientError?.responseXml
+      );
       const updated = await this.prisma.nfeManifestacao.update({
         where: { id: attempt.id },
-        data: { status, xMotivo: safeMessage, processadoEm: new Date() }
+        data: {
+          status,
+          xMotivo: artifacts.error ? `${safeMessage} Artefatos fiscais nao puderam ser arquivados.` : safeMessage,
+          httpStatus: diagnostics.httpStatus,
+          diagnostico: this.toManifestationDiagnosticsJson(diagnostics),
+          xmlEventoAssinadoPath: artifacts.xmlEventoAssinadoPath,
+          xmlRetornoPath: artifacts.xmlRetornoPath,
+          processadoEm: new Date()
+        }
       });
-      this.logSafeResult('ciencia_operacao', document.ambiente, null, null, null, status, safeMessage);
+      this.logSafeResult('ciencia_operacao', document.ambiente, diagnostics.httpStatus, null, null, status, safeMessage, attempt.id, diagnostics);
       return { status: certificateUnavailable ? 'certificado_indisponivel' : status, cStat: updated.cStat, xMotivo: safeMessage };
     }
   }
@@ -1258,6 +1376,68 @@ export class NfeManifestacaoService {
     }
 
     return { xmlEventoAssinadoPath, xmlRetornoPath, error };
+  }
+
+  private getManifestationDiagnostics(error: unknown): NfeManifestacaoDiagnostics {
+    const clientError = error instanceof NfeManifestacaoClientError ? error : null;
+    return clientError?.diagnostics ?? {
+      failureStage: clientError?.failureStage ?? null,
+      requestMayHaveBeenSent: clientError?.requestMayHaveBeenSent ?? true,
+      httpStatus: null,
+      transportErrorCode: null,
+      soapOperation: null,
+      responseContentType: null,
+      responseBytes: null,
+      soapFaultCode: null,
+      soapFaultMessage: null,
+      elapsedMs: 0
+    };
+  }
+
+  private toManifestationDiagnosticsJson(diagnostics?: NfeManifestacaoDiagnostics | null): Prisma.InputJsonObject | undefined {
+    if (!diagnostics) return undefined;
+    const result: Record<string, Prisma.InputJsonValue> = {
+      requestMayHaveBeenSent: diagnostics.requestMayHaveBeenSent,
+      elapsedMs: Math.max(0, Math.floor(diagnostics.elapsedMs))
+    };
+    if (diagnostics.failureStage) result.failureStage = diagnostics.failureStage;
+    if (typeof diagnostics.httpStatus === 'number' && Number.isInteger(diagnostics.httpStatus)) result.httpStatus = diagnostics.httpStatus;
+    if (diagnostics.transportErrorCode && /^[A-Z0-9_-]{2,80}$/i.test(diagnostics.transportErrorCode)) {
+      result.transportErrorCode = diagnostics.transportErrorCode;
+    }
+    if (diagnostics.soapOperation) result.soapOperation = diagnostics.soapOperation.slice(0, 80);
+    const contentType = diagnostics.responseContentType?.replace(/[\r\n\t]/g, ' ').slice(0, 160);
+    if (contentType) result.responseContentType = contentType;
+    if (typeof diagnostics.responseBytes === 'number' && Number.isInteger(diagnostics.responseBytes) && diagnostics.responseBytes >= 0) {
+      result.responseBytes = diagnostics.responseBytes;
+    }
+    const faultCode = this.sanitizeSefazText(diagnostics.soapFaultCode);
+    const faultMessage = this.sanitizeSefazText(diagnostics.soapFaultMessage);
+    if (faultCode) result.soapFaultCode = faultCode;
+    if (faultMessage) result.soapFaultMessage = faultMessage;
+    return result as Prisma.InputJsonObject;
+  }
+
+  private toPublicManifestationDiagnostics(value: unknown): Record<string, unknown> | null {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const source = value as Record<string, unknown>;
+    const output: Record<string, unknown> = {};
+    const allowedStages = new Set(['certificate', 'event_signing', 'wsdl', 'communication', 'response']);
+    if (typeof source.failureStage === 'string' && allowedStages.has(source.failureStage)) {
+      output.failureStage = source.failureStage;
+    }
+    if (typeof source.requestMayHaveBeenSent === 'boolean') output.requestMayHaveBeenSent = source.requestMayHaveBeenSent;
+    if (typeof source.httpStatus === 'number' && Number.isInteger(source.httpStatus)) output.httpStatus = source.httpStatus;
+    if (typeof source.transportErrorCode === 'string' && /^[A-Z0-9_-]{2,80}$/i.test(source.transportErrorCode)) {
+      output.transportErrorCode = source.transportErrorCode;
+    }
+    if (typeof source.soapOperation === 'string') output.soapOperation = source.soapOperation.slice(0, 80);
+    if (typeof source.responseContentType === 'string') output.responseContentType = source.responseContentType.slice(0, 160);
+    if (typeof source.responseBytes === 'number' && Number.isInteger(source.responseBytes)) output.responseBytes = source.responseBytes;
+    if (typeof source.soapFaultCode === 'string') output.soapFaultCode = this.sanitizeSefazText(source.soapFaultCode);
+    if (typeof source.soapFaultMessage === 'string') output.soapFaultMessage = this.sanitizeSefazText(source.soapFaultMessage);
+    if (typeof source.elapsedMs === 'number' && Number.isInteger(source.elapsedMs)) output.elapsedMs = source.elapsedMs;
+    return output;
   }
 
   private async scheduleManualScienceRecovery(
@@ -1607,6 +1787,8 @@ export class NfeManifestacaoService {
     cStatLote?: string | null;
     xMotivoLote?: string | null;
     httpStatus?: number | null;
+    diagnostico?: Prisma.JsonValue | null;
+    xmlRetornoPath?: string | null;
     autorizacaoExpressaEm: Date;
     enviadoEm: Date | null;
     processadoEm: Date | null;
@@ -1625,6 +1807,8 @@ export class NfeManifestacaoService {
       cStatLote: item.cStatLote ?? null,
       xMotivoLote: this.sanitizeSefazText(item.xMotivoLote),
       httpStatus: item.httpStatus ?? null,
+      diagnostico: this.toPublicManifestationDiagnostics(item.diagnostico),
+      retornoSoapDisponivel: Boolean(item.xmlRetornoPath),
       autorizacaoExpressaEm: item.autorizacaoExpressaEm,
       enviadoEm: item.enviadoEm,
       processadoEm: item.processadoEm
@@ -1653,9 +1837,13 @@ export class NfeManifestacaoService {
     cStat: string | null,
     eventCStat: string | null,
     status: string,
-    xMotivo?: string | null
+    xMotivo?: string | null,
+    manifestationId?: string,
+    diagnostics?: NfeManifestacaoDiagnostics | null
   ): void {
     this.logger.log(JSON.stringify({
+      event: 'nfe_manifestacao_attempt',
+      manifestationId: manifestationId ?? null,
       tipoConsulta: 'manifestacao',
       tipoEvento: tipo,
       ambiente,
@@ -1663,7 +1851,16 @@ export class NfeManifestacaoService {
       cStat,
       eventCStat,
       xMotivo: this.sanitizeSefazText(xMotivo),
-      resultado: status
+      resultado: status,
+      failureStage: diagnostics?.failureStage ?? null,
+      requestMayHaveBeenSent: diagnostics?.requestMayHaveBeenSent ?? null,
+      transportErrorCode: diagnostics?.transportErrorCode ?? null,
+      soapOperation: diagnostics?.soapOperation ?? null,
+      responseContentType: diagnostics?.responseContentType?.replace(/[\r\n\t]/g, ' ').slice(0, 160) ?? null,
+      responseBytes: diagnostics?.responseBytes ?? null,
+      soapFaultCode: this.sanitizeSefazText(diagnostics?.soapFaultCode),
+      soapFaultMessage: this.sanitizeSefazText(diagnostics?.soapFaultMessage),
+      elapsedMs: diagnostics?.elapsedMs ?? null
     }));
   }
 

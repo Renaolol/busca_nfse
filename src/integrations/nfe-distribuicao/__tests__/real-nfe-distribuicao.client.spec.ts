@@ -362,6 +362,23 @@ describe('RealNfeDistribuicaoClient', () => {
     }));
   });
 
+  it('extrai código e motivo do SOAP Fault para diagnosticar HTTP 500', () => {
+    const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
+      extractManifestacaoSoapFault(response: string): { code: string | null; message: string | null } | null;
+      manifestacaoResponseErrorMessage(error: unknown, httpStatus: number, diagnostics: Record<string, unknown>): string;
+    };
+    const response = '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Body>' +
+      '<s:Fault><s:Code><s:Value>s:Receiver</s:Value></s:Code><s:Reason><s:Text xml:lang="pt-BR">Falha temporaria do autorizador</s:Text></s:Reason></s:Fault>' +
+      '</s:Body></s:Envelope>';
+    const fault = client.extractManifestacaoSoapFault(response);
+
+    expect(fault).toEqual({ code: 's:Receiver', message: 'Falha temporaria do autorizador' });
+    expect(client.manifestacaoResponseErrorMessage(null, 500, {
+      soapFaultCode: fault?.code,
+      soapFaultMessage: fault?.message
+    })).toContain('Resposta SOAP de manifestacao sem cStat (HTTP 500); SOAP Fault (s:Receiver): Falha temporaria do autorizador');
+  });
+
   it('identifies certificate-loading failures before any manifestation request is sent', async () => {
     const prisma = { certificado: { findUnique: jest.fn().mockResolvedValue(null) } };
     const client = new RealNfeDistribuicaoClient(prisma as never, {} as never, {} as never);

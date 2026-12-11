@@ -195,3 +195,11 @@ Para auditar um caso real sem gravar dados pessoais nos logs, o operador deve an
 - SEF/SC - Consulta de notas em que o CPF consta como destinatario: `https://www.sef.sc.gov.br/noticias/fazenda-disponibiliza-ferramenta-que-permite-consultar-notas-fiscais-emitidas-com-cpf`
 - SEF/SC - Nota Fiscal Facil para produtor primario: `https://www.sef.sc.gov.br/saiba-mais/nff-nota-fiscal-facil-produtor-primario`
 
+## Diagnostico persistente das tentativas de manifestacao
+
+Cada envio manual ou automatico cria um registro individual em `nfe_manifestacoes`. A resposta inclui e persiste `diagnostico` com etapa (`certificate`, `event_signing`, `wsdl`, `communication` ou `response`), indicacao se o POST pode ter sido enviado, status HTTP, codigo de transporte, operacao SOAP, tipo e tamanho da resposta, Fault SOAP e duracao. O log estruturado `nfe_manifestacao_attempt` inclui esses metadados sem gravar chave de acesso, CPF/CNPJ, certificado ou corpo XML.
+
+O SOAP bruto da resposta fica no armazenamento protegido e a tela administrativa `Buscas NF-e > Rotina e integracoes > Resumos e recuperacao de XML completo` mostra os dados da ultima tentativa. Quando houver retorno arquivado, use `Ver retorno SOAP`; esse conteudo e servido por `GET /nfe/:id/manifestacoes/:manifestacaoId/retorno?clienteId=...`, restrito a administrador e ao escopo do cliente/nota. A coluna de contagens distingue envios efetivos de execucoes da fila de recuperacao.
+
+`requestMayHaveBeenSent=false` com etapa `wsdl` significa que a falha ocorreu ao carregar o contrato TLS/WSDL, antes do POST do evento. `transportErrorCode=UNABLE_TO_GET_ISSUER_CERT_LOCALLY` aponta para a cadeia de confianca TLS do processo servidor. HTTP 500 com etapa `response` guarda o Fault SOAP e o corpo bruto para diagnostico, mas permanece `resultado_indeterminado`: confirme os eventos na SEFAZ antes de autorizar um reenvio.
+
