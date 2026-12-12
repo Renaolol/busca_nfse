@@ -420,6 +420,8 @@ const state = {
     loadedScopeKey: '',
     requestId: 0,
     error: '',
+    queryingDocumentId: '',
+    queryResults: {},
     bulkSettings: [],
     bulkLoading: false,
     bulkLoaded: false,
@@ -1805,6 +1807,15 @@ function onDocumentClick(event) {
     }
     case 'nfe-automation-refresh': {
       void loadNfeAutomationData();
+      return;
+    }
+    case 'nfe-automation-query-xml': {
+      const documentId = actionNode.getAttribute('data-document-id') || '';
+      const clientId = actionNode.getAttribute('data-client-id') || '';
+      const estabelecimentoId = actionNode.getAttribute('data-establishment-id') || '';
+      if (documentId && clientId && estabelecimentoId) {
+        void queryNfeAutomationXml(documentId, clientId, estabelecimentoId);
+      }
       return;
     }
     case 'nfe-automation-bulk-refresh': {
@@ -6751,6 +6762,10 @@ function renderNfeAutomationPanel() {
       ? pending.map((item) => {
           const latestAttempt = item.ultimaTentativaEnvio || null;
           const diagnostic = latestAttempt?.diagnostico || null;
+          const xmlQueryResult = state.nfeAutomation.queryResults?.[item.documentoId] || null;
+          const queryingThisXml = state.nfeAutomation.queryingDocumentId === item.documentoId;
+          const canQueryXml = Boolean(item.documentoId && !item.xmlCompletoDisponivel && item.status !== 'xml_disponivel');
+          const recoveryDiagnostic = [item.cStat ? `cStat ${item.cStat}` : '', item.xMotivo || ''].filter(Boolean).join(' · ');
           const stageLabels = {
             certificate: 'certificado', event_signing: 'assinatura/validação', wsdl: 'leitura do WSDL',
             communication: 'conexão HTTP', response: 'interpretação da resposta'
@@ -6776,14 +6791,22 @@ function renderNfeAutomationPanel() {
             <td>${escapeHtml(formatDateTime(item.dataEmissao))}</td>
             <td>${statusBadge(item.status || 'Pendente', /falha|rejeitada|erro/i.test(item.status || '') ? 'danger' : 'warning')}</td>
             <td>
-              <div>${escapeHtml(latestAttempt?.xMotivo || item.xMotivo || item.cStat || '-')}</div>
+              <div>${escapeHtml(recoveryDiagnostic || latestAttempt?.xMotivo || '-')}</div>
+              ${item.xMotivo && latestAttempt?.xMotivo && item.xMotivo !== latestAttempt.xMotivo ? `<small class="row-sub" style="display:block;margin-top:4px;white-space:normal;">Manifestação: ${escapeHtml(latestAttempt.xMotivo)}</small>` : ''}
               ${attemptDetails ? `<small class="row-sub" style="display:block;margin-top:5px;white-space:normal;">${escapeHtml(attemptDetails)}</small>` : ''}
               ${latestAttempt?.retornoSoapDisponivel ? `<button class="btn ghost" type="button" style="margin-top:6px;" data-action="nfe-automation-view-manifestation-response" data-document-id="${escapeHtml(item.documentoId)}" data-client-id="${escapeHtml(item.clienteId)}" data-manifestation-id="${escapeHtml(latestAttempt.id)}">Ver retorno SOAP</button>` : ''}
             </td>
-            <td><div>${escapeHtml(String(item.tentativasEnvio ?? 0))} envio(s)</div><small class="row-sub">${escapeHtml(String(item.tentativasRecuperacao ?? item.tentativas ?? 0))} execução(ões) da fila</small></td>
-            <td>${item.status === 'resultado_indeterminado' && item.documentoId
+            <td><div>${escapeHtml(String(item.tentativasEnvio ?? 0))} envio(s)</div><small class="row-sub">${escapeHtml(String(item.tentativasRecuperacao ?? item.tentativas ?? 0))} consulta(s) XML</small></td>
+            <td>
+              <div class="stack-actions" style="align-items:flex-start;">
+              ${canQueryXml ? `<button class="btn secondary" type="button" data-action="nfe-automation-query-xml" data-document-id="${escapeHtml(item.documentoId)}" data-client-id="${escapeHtml(item.clienteId)}" data-establishment-id="${escapeHtml(item.estabelecimentoId)}" ${state.nfeAutomation.queryingDocumentId ? 'disabled' : ''}>${queryingThisXml ? 'Consultando…' : 'Consultar XML'}</button>` : ''}
+              ${item.status === 'resultado_indeterminado' && item.documentoId
               ? `<button class="btn secondary" type="button" data-action="nfe-automation-retry-science" data-document-id="${escapeHtml(item.documentoId)}" data-client-id="${escapeHtml(item.clienteId)}" data-numero-nfe="${escapeHtml(item.numeroNfe || '')}" data-data-emissao="${escapeHtml(item.dataEmissao || '')}" data-ambiente="${escapeHtml(item.ambiente || '')}">Reenviar Ciência</button>`
-              : '-'}</td>
+              : ''}
+              ${!canQueryXml && item.status !== 'resultado_indeterminado' ? '-' : ''}
+              </div>
+              ${xmlQueryResult ? `<small class="row-sub" role="status" style="display:block;max-width:380px;white-space:normal;margin-top:6px;color:var(--${xmlQueryResult.tone === 'success' ? 'success' : xmlQueryResult.tone === 'danger' ? 'danger' : 'warning'});">${escapeHtml(xmlQueryResult.message)}</small>` : ''}
+            </td>
           </tr>`;
         }).join('')
       : '<tr><td colspan="6"><div class="table-state">Nenhum resumo ou XML pendente neste estabelecimento e ambiente.</div></td></tr>';
@@ -6915,6 +6938,53 @@ async function loadNfeAutomationData(controlId = state.nfeAutomation.controlId) 
     };
   }
   renderPreservingScroll();
+}
+
+async function queryNfeAutomationXml(documentId, clientId, estabelecimentoId) {
+  if (state.nfeAutomation.queryingDocumentId) return;
+  const controlId = state.nfeAutomation.controlId;
+  state.nfeAutomation = {
+    ...state.nfeAutomation,
+    queryingDocumentId: documentId,
+    queryResults: { ...state.nfeAutomation.queryResults, [documentId]: null }
+  };
+  renderPreservingScroll();
+
+  try {
+    const response = await apiRequest(`/nfe/${encodeURIComponent(documentId)}/recuperacao-xml/consultar`, {
+      method: 'POST',
+      body: { clienteId: clientId, estabelecimentoId },
+      timeoutMs: 120000
+    });
+    const documents = Array.isArray(response?.documentos) ? response.documentos : [];
+    const schemas = [...new Set(documents.map((item) => String(item?.schema || '').trim()).filter(Boolean))];
+    const xmlAvailable = response?.xmlCompletoDisponivel === true;
+    const codeAndReason = [response?.cStat ? `cStat ${response.cStat}` : '', response?.xMotivo || ''].filter(Boolean).join(' · ');
+    const message = xmlAvailable
+      ? `XML completo baixado e salvo${schemas.length ? ` (${schemas.join(', ')})` : ''}.`
+      : documents.length
+        ? `Consulta concluída; a SEFAZ retornou ${schemas.join(', ') || 'documento sem XML completo'}. ${codeAndReason || 'O XML completo ainda não foi disponibilizado.'}`
+        : `Consulta concluída sem XML completo. ${codeAndReason || 'A SEFAZ não retornou a NF-e nesta tentativa.'}`;
+    state.nfeAutomation = {
+      ...state.nfeAutomation,
+      queryResults: {
+        ...state.nfeAutomation.queryResults,
+        [documentId]: { tone: xmlAvailable ? 'success' : 'warning', message }
+      }
+    };
+  } catch (error) {
+    state.nfeAutomation = {
+      ...state.nfeAutomation,
+      queryResults: {
+        ...state.nfeAutomation.queryResults,
+        [documentId]: { tone: 'danger', message: `Falha na consulta: ${toErrorMessage(error)}` }
+      }
+    };
+  }
+
+  state.nfeAutomation = { ...state.nfeAutomation, queryingDocumentId: '' };
+  renderPreservingScroll();
+  await loadNfeAutomationData(controlId);
 }
 
 async function loadNfeManifestationSoapResponse(documentId, clientId, manifestationId) {

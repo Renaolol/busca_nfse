@@ -50,7 +50,7 @@ describe('NfeService', () => {
     },
     nfeAutomacaoAuditoria: { create: jest.fn() },
     nfeXmlRecuperacao: {
-      findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), createMany: jest.fn(), updateMany: jest.fn(), update: jest.fn()
+      findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), createMany: jest.fn(), updateMany: jest.fn(), update: jest.fn(), upsert: jest.fn()
     }
   };
 
@@ -88,6 +88,9 @@ describe('NfeService', () => {
 
   const nfeManifestacaoService = {
     observePersistedDocument: jest.fn(),
+    getManualXmlQueryContext: jest.fn(),
+    claimManualXmlQuery: jest.fn(),
+    recordManualXmlQueryResult: jest.fn(),
     claimDueRecoveryTasks: jest.fn(),
     prepareAutomaticRecovery: jest.fn(),
     recordAutomaticRecoveryResult: jest.fn(),
@@ -2443,6 +2446,58 @@ describe('NfeService', () => {
 
     await expect(service.findOne('doc-private', 'cliente-nao-vinculado'))
       .rejects.toThrow('NF-e nao encontrada para o cliente informado');
+  });
+
+  it('consulta sob demanda o XML da chave do documento e registra o resultado', async () => {
+    const chaveAcesso = '35260612345678000199550010000001231000001231';
+    nfeManifestacaoService.getManualXmlQueryContext.mockResolvedValueOnce({
+      clienteId: 'cliente-1', estabelecimentoId: 'estab-1', ambiente: NfeAmbiente.producao, chaveAcesso, actorType: 'CNPJ'
+    });
+    nfeManifestacaoService.claimManualXmlQuery.mockResolvedValueOnce('lease-manual-1');
+    nfeManifestacaoService.recordManualXmlQueryResult.mockResolvedValueOnce({ status: 'xml_disponivel', proximaTentativaEm: null });
+    const consulta = jest.spyOn(service, 'consultarChave').mockResolvedValueOnce({
+      statusCode: 200, cStat: '138', xMotivo: 'Documento localizado', requestedChave: chaveAcesso,
+      requestedNsu: undefined, ultNsu: '0', maxNsu: '0', persistido: true,
+      documentosEncontrados: 1, documentosPersistidos: 1, documentosNovos: 0,
+      documentosAtualizados: 1, documentosDuplicados: 0,
+      documentos: [{ nsu: undefined, schema: 'nfeProc_v4.00', chaveAcesso }]
+    } as any);
+    prisma.nfeDocumento.findUnique.mockResolvedValueOnce({ xmlCompletoDisponivel: true } as never);
+
+    const result = await service.consultarXmlPendente('doc-1', 'cliente-1', 'estab-1');
+
+    expect(consulta).toHaveBeenCalledWith({
+      clienteId: 'cliente-1', estabelecimentoId: 'estab-1', ambiente: NfeAmbiente.producao, chaveAcesso, persistir: true
+    });
+    expect(nfeManifestacaoService.recordManualXmlQueryResult).toHaveBeenCalledWith(expect.objectContaining({
+      documentoId: 'doc-1', leaseId: 'lease-manual-1', status: 'xml_disponivel', resultadoConsulta: 'xml_completo', retryAfterMs: null
+    }));
+    expect(nfeManifestacaoService.logAutomaticRecoveryDiagnostic).toHaveBeenCalledWith(expect.objectContaining({ source: 'manual' }));
+    expect(result).toMatchObject({ xmlCompletoDisponivel: true, recuperacao: { status: 'xml_disponivel' } });
+  });
+
+  it('registra quando a consulta sob demanda ainda recebe apenas o resumo', async () => {
+    const chaveAcesso = '35260612345678000199550010000001231000001231';
+    nfeManifestacaoService.getManualXmlQueryContext.mockResolvedValueOnce({
+      clienteId: 'cliente-1', estabelecimentoId: 'estab-1', ambiente: NfeAmbiente.producao, chaveAcesso, actorType: 'CNPJ'
+    });
+    nfeManifestacaoService.claimManualXmlQuery.mockResolvedValueOnce('lease-manual-1');
+    nfeManifestacaoService.recordManualXmlQueryResult.mockResolvedValueOnce({ status: 'aguardando_xml', proximaTentativaEm: new Date() });
+    jest.spyOn(service, 'consultarChave').mockResolvedValueOnce({
+      statusCode: 200, cStat: '138', xMotivo: 'Documento localizado', requestedChave: chaveAcesso,
+      requestedNsu: undefined, ultNsu: '0', maxNsu: '0', persistido: true,
+      documentosEncontrados: 1, documentosPersistidos: 1, documentosNovos: 0,
+      documentosAtualizados: 1, documentosDuplicados: 0,
+      documentos: [{ nsu: undefined, schema: 'resNFe_v1.01', chaveAcesso }]
+    } as any);
+    prisma.nfeDocumento.findUnique.mockResolvedValueOnce({ xmlCompletoDisponivel: false } as never);
+
+    const result = await service.consultarXmlPendente('doc-1', 'cliente-1', 'estab-1');
+
+    expect(nfeManifestacaoService.recordManualXmlQueryResult).toHaveBeenCalledWith(expect.objectContaining({
+      documentoId: 'doc-1', leaseId: 'lease-manual-1', status: 'aguardando_xml', resultadoConsulta: '138', retryAfterMs: 6 * 60 * 60 * 1000
+    }));
+    expect(result).toMatchObject({ xmlCompletoDisponivel: false, recuperacao: { status: 'aguardando_xml' } });
   });
 
   it('processa a recuperacao automatica por chave e grava diagnostico sem enviar manifestacao no proprio ciclo', async () => {

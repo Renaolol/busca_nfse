@@ -4378,6 +4378,85 @@ export class NfeService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  async consultarXmlPendente(documentoId: string, clienteId: string, estabelecimentoId: string) {
+    const context = await this.nfeManifestacaoService.getManualXmlQueryContext(documentoId, clienteId, estabelecimentoId);
+    const leaseId = await this.nfeManifestacaoService.claimManualXmlQuery({
+      documentoId,
+      clienteId: context.clienteId,
+      estabelecimentoId: context.estabelecimentoId,
+      ambiente: context.ambiente
+    });
+    let result: Awaited<ReturnType<NfeService['consultarChave']>>;
+    try {
+      result = await this.consultarChave({
+        clienteId: context.clienteId,
+        estabelecimentoId: context.estabelecimentoId,
+        ambiente: context.ambiente,
+        chaveAcesso: context.chaveAcesso,
+        persistir: true
+      });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Falha ao consultar a chave na SEFAZ.';
+      await this.nfeManifestacaoService.recordManualXmlQueryResult({
+        documentoId,
+        clienteId: context.clienteId,
+        estabelecimentoId: context.estabelecimentoId,
+        ambiente: context.ambiente,
+        leaseId,
+        status: 'aguardando_sefaz',
+        xMotivo: reason,
+        resultadoConsulta: 'falha_consulta_manual',
+        retryAfterMs: 6 * 60 * 60 * 1000
+      });
+      await this.nfeManifestacaoService.logAutomaticRecoveryDiagnostic({
+        ambiente: context.ambiente,
+        actorType: context.actorType,
+        httpStatus: null,
+        cStat: null,
+        xMotivo: reason,
+        documentsReceived: 0,
+        schemas: [],
+        result: 'aguardando_sefaz',
+        source: 'manual'
+      });
+      throw error;
+    }
+
+    const persisted = await this.prisma.nfeDocumento.findUnique({
+      where: { ambiente_chaveAcesso: { ambiente: context.ambiente, chaveAcesso: context.chaveAcesso } },
+      select: { xmlCompletoDisponivel: true }
+    });
+    const xmlAvailable = persisted?.xmlCompletoDisponivel === true;
+    const blocked = result.cStat === '656';
+    const retryAfterMs = xmlAvailable ? null : blocked ? 60 * 60 * 1000 : 6 * 60 * 60 * 1000;
+    const recoveryStatus = xmlAvailable ? 'xml_disponivel' : blocked ? 'aguardando_sefaz' : 'aguardando_xml';
+    const recovery = await this.nfeManifestacaoService.recordManualXmlQueryResult({
+      documentoId,
+      clienteId: context.clienteId,
+      estabelecimentoId: context.estabelecimentoId,
+      ambiente: context.ambiente,
+      leaseId,
+      status: recoveryStatus,
+      cStat: result.cStat ?? null,
+      xMotivo: result.xMotivo ?? (xmlAvailable ? 'XML completo salvo.' : 'A SEFAZ ainda nao retornou o XML completo.'),
+      resultadoConsulta: xmlAvailable ? 'xml_completo' : result.cStat || 'consulta_manual_sem_xml_completo',
+      retryAfterMs
+    });
+    await this.nfeManifestacaoService.logAutomaticRecoveryDiagnostic({
+      ambiente: context.ambiente,
+      actorType: context.actorType,
+      httpStatus: result.statusCode,
+      cStat: result.cStat ?? null,
+      xMotivo: result.xMotivo ?? null,
+      documentsReceived: result.documentosEncontrados,
+      schemas: [...new Set(result.documentos.map((document) => document.schema).filter(Boolean))],
+      result: recoveryStatus,
+      source: 'manual'
+    });
+
+    return { ...result, xmlCompletoDisponivel: xmlAvailable, recuperacao: recovery };
+  }
+
   async persistEventDocumentFromExternalSource(params: {
     clienteId: string;
     estabelecimentoId: string;

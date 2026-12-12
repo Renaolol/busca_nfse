@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Header, Param, Post, Put, Query, Req } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { BadRequestException, Body, Controller, Get, Header, Param, Post, Put, Query, Req } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 import type { SchemaObject } from '@nestjs/swagger/dist/interfaces/open-api-spec.interface';
 import { ClienteScopeQueryDto } from '../../common/dto/cliente-scope-query.dto';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -31,6 +31,7 @@ import { StartNfeSyncDto } from './dto/start-sync.dto';
 import { UpdateNfeSchedulerSettingsDto } from './dto/update-scheduler-settings.dto';
 import { UpdateMonofasicoAliquotasDto } from './dto/update-monofasico-aliquotas.dto';
 import { RegistrarNfeManifestacaoDto } from './dto/registrar-manifestacao.dto';
+import { ConsultarXmlPendenteDto } from './dto/consultar-xml-pendente.dto';
 import { NfeAutomacaoQueryDto, RevogarAutomacaoNfeDto, UpdateAutomacaoNfeDto } from './dto/update-automacao-nfe.dto';
 import { NfeService } from './nfe.service';
 import { NfeManifestacaoService } from './nfe-manifestacao.service';
@@ -255,7 +256,7 @@ export class NfeController {
   @Roles('admin')
   @ApiOkResponse({ schema: { type: 'array', items: { type: 'object', additionalProperties: true, properties: {
     tentativasEnvio: { type: 'integer', description: 'Quantidade de tentativas SOAP de manifestação registradas.' },
-    tentativasRecuperacao: { type: 'integer', description: 'Quantidade de execuções da fila de recuperação de XML.' },
+    tentativasRecuperacao: { type: 'integer', description: 'Quantidade de consultas de XML, automáticas ou sob demanda.' },
     ultimaTentativaEnvio: { type: 'object', nullable: true, properties: {
       id: { type: 'string', format: 'uuid' }, status: { type: 'string' }, httpStatus: { type: 'integer', nullable: true },
       retornoSoapDisponivel: { type: 'boolean' }, diagnostico: { type: 'object', nullable: true, additionalProperties: true }
@@ -263,11 +264,31 @@ export class NfeController {
   } } } })
   @ApiOperation({
     summary: 'Lista resumos, Ciências e recuperações XML pendentes no escopo do cliente.',
-    description: 'Cada item inclui ultima tentativa, proxima tentativa, cStat/xMotivo e status detalhado para o cliente e estabelecimento vinculados ao documento. tentativasEnvio conta os envios SOAP reais; tentativasRecuperacao conta execucoes da fila de recuperacao de XML. ultimaTentativaEnvio.diagnostico informa etapa, se o POST pode ter sido enviado, HTTP, operacao, action WSDL, estilo (wrapped/bare) e tipo do nfeDadosMsg, erro de transporte, Fault SOAP e duracao; retornoSoapDisponivel indica se a resposta foi arquivada para consulta pelo endpoint de retorno. Estados de certificado distinguem ausencia, inatividade, expiracao, titular incompativel e arquivo/storage indisponivel. Ciencia aguardando autorizacao fica parada ate consentimento expresso; estados de certificado elegiveis sao reavaliados automaticamente apos seis horas.'
+    description: 'Cada item inclui ultima tentativa, proxima tentativa, cStat/xMotivo e status detalhado para o cliente e estabelecimento vinculados ao documento. tentativasEnvio conta os envios SOAP reais; tentativasRecuperacao conta consultas de XML, automaticas ou sob demanda. ultimaTentativaEnvio.diagnostico informa etapa, se o POST pode ter sido enviado, HTTP, operacao, action WSDL, estilo (wrapped/bare) e tipo do nfeDadosMsg, erro de transporte, Fault SOAP e duracao; retornoSoapDisponivel indica se a resposta foi arquivada para consulta pelo endpoint de retorno. Estados de certificado distinguem ausencia, inatividade, expiracao, titular incompativel e arquivo/storage indisponivel. Ciencia aguardando autorizacao fica parada ate consentimento expresso; estados de certificado elegiveis sao reavaliados automaticamente apos seis horas.'
   })
   @TenantScope({ source: 'query', key: 'clienteId', required: true })
   getAutomacaoPendencias(@Query() query: NfeAutomacaoQueryDto) {
     return this.nfeManifestacaoService.listAutomaticRecoveryItems(query);
+  }
+
+  @Post(':id/recuperacao-xml/consultar')
+  @Roles('admin')
+  @ApiParam({ name: 'id', description: 'ID interno da NF-e pendente.' })
+  @ApiOperation({
+    summary: 'Consulta sob demanda o XML de uma NF-e pendente pela chave armazenada.',
+    description: 'Executa consChNFe usando o cliente, estabelecimento, ambiente e chave do documento no escopo informado. Persiste o retorno, atualiza as tentativas de recuperacao e nao envia ou repete manifestacao.'
+  })
+  @ApiOkResponse({ schema: { type: 'object', properties: {
+    statusCode: { type: 'integer' }, cStat: { type: 'string', nullable: true }, xMotivo: { type: 'string', nullable: true },
+    documentosEncontrados: { type: 'integer' }, documentosPersistidos: { type: 'integer' },
+    documentos: { type: 'array', items: { type: 'object', additionalProperties: true } },
+    xmlCompletoDisponivel: { type: 'boolean' },
+    recuperacao: { type: 'object', properties: { status: { type: 'string' }, proximaTentativaEm: { type: 'string', format: 'date-time', nullable: true } } }
+  } } })
+  @TenantScope({ source: 'body', key: 'clienteId', required: true })
+  consultarXmlPendente(@Param('id') id: string, @Body() dto: ConsultarXmlPendenteDto) {
+    if (!dto.estabelecimentoId) throw new BadRequestException('Informe o estabelecimento da NF-e.');
+    return this.nfeService.consultarXmlPendente(id, dto.clienteId, dto.estabelecimentoId);
   }
 
   @Get('automacao/manifestacoes')

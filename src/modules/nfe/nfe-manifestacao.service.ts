@@ -397,6 +397,153 @@ export class NfeManifestacaoService {
     ];
   }
 
+  async getManualXmlQueryContext(documentId: string, clienteId: string, estabelecimentoId: string) {
+    const document = await this.prisma.nfeDocumento.findFirst({
+      where: {
+        id: documentId,
+        OR: [
+          { clienteId, estabelecimentoId },
+          { vinculos: { some: { clienteId, estabelecimentoId } } }
+        ]
+      },
+      include: {
+        estabelecimento: { select: { id: true, clienteId: true, cnpj: true, ativo: true } },
+        vinculos: {
+          where: { clienteId, estabelecimentoId },
+          include: { estabelecimento: { select: { id: true, clienteId: true, cnpj: true, ativo: true } } }
+        }
+      }
+    });
+    const link = (document as (typeof document & { vinculos?: Array<any> }) | null)?.vinculos?.[0];
+    if (!document || (!link && (document.clienteId !== clienteId || document.estabelecimentoId !== estabelecimentoId))) {
+      throw new NotFoundException('NF-e nao encontrada para este estabelecimento.');
+    }
+
+    const scopedDocument = link ? {
+      ...document,
+      clienteId: link.clienteId,
+      estabelecimentoId: link.estabelecimentoId,
+      tipoRelacao: link.tipoRelacao ?? document.tipoRelacao,
+      estabelecimento: link.estabelecimento
+    } : document;
+    if (scopedDocument.modelo !== '55' || scopedDocument.tipoRelacao !== 'recebida') {
+      throw new BadRequestException('A consulta manual de XML exige uma NF-e modelo 55 recebida no estabelecimento selecionado.');
+    }
+    if (scopedDocument.xmlCompletoDisponivel) {
+      throw new ConflictException('O XML completo desta NF-e ja esta disponivel.');
+    }
+    if (!scopedDocument.estabelecimento?.ativo || scopedDocument.estabelecimento.clienteId !== clienteId) {
+      throw new BadRequestException('Estabelecimento inativo ou fora do escopo do cliente.');
+    }
+    if (!this.isValidAccessKey(scopedDocument.chaveAcesso)) {
+      throw new BadRequestException('A chave armazenada da NF-e e invalida.');
+    }
+
+    return {
+      clienteId,
+      estabelecimentoId,
+      ambiente: scopedDocument.ambiente,
+      chaveAcesso: scopedDocument.chaveAcesso,
+      actorType: this.onlyDigits(scopedDocument.estabelecimento.cnpj).length === 11 ? 'CPF' as const : 'CNPJ' as const
+    };
+  }
+
+  async claimManualXmlQuery(context: {
+    documentoId: string;
+    clienteId: string;
+    estabelecimentoId: string;
+    ambiente: NfeAmbiente;
+  }) {
+    const configuracao = await this.prisma.nfeAutomacaoConfiguracao.upsert({
+      where: {
+        clienteId_estabelecimentoId_ambiente: {
+          clienteId: context.clienteId,
+          estabelecimentoId: context.estabelecimentoId,
+          ambiente: context.ambiente
+        }
+      },
+      create: {
+        clienteId: context.clienteId,
+        estabelecimentoId: context.estabelecimentoId,
+        ambiente: context.ambiente,
+        cienciaAutomatica: false,
+        recuperacaoXmlAutomatica: false,
+        autorizacaoAtiva: false
+      },
+      update: {}
+    });
+    const now = new Date();
+    await this.prisma.nfeXmlRecuperacao.createMany({
+      data: [{
+        nfeDocumentoId: context.documentoId,
+        clienteId: context.clienteId,
+        estabelecimentoId: context.estabelecimentoId,
+        configuracaoId: configuracao.id,
+        ambiente: context.ambiente,
+        status: 'aguardando_xml',
+        proximaTentativaEm: now
+      }],
+      skipDuplicates: true
+    });
+
+    const leaseId = randomUUID();
+    const claimed = await this.prisma.nfeXmlRecuperacao.updateMany({
+      where: {
+        nfeDocumentoId: context.documentoId,
+        clienteId: context.clienteId,
+        estabelecimentoId: context.estabelecimentoId,
+        OR: [{ leaseAte: null }, { leaseAte: { lt: now } }]
+      },
+      data: {
+        leaseId,
+        leaseAte: new Date(now.getTime() + this.recoveryLeaseMs),
+        ultimaTentativaEm: now,
+        tentativas: { increment: 1 }
+      }
+    });
+    if (claimed.count !== 1) {
+      throw new ConflictException('Ja existe uma consulta de XML em andamento para esta NF-e.');
+    }
+    return leaseId;
+  }
+
+  async recordManualXmlQueryResult(params: {
+    documentoId: string;
+    clienteId: string;
+    estabelecimentoId: string;
+    ambiente: NfeAmbiente;
+    leaseId: string;
+    status: 'xml_disponivel' | 'aguardando_xml' | 'aguardando_sefaz';
+    cStat?: string | null;
+    xMotivo?: string | null;
+    resultadoConsulta: string;
+    retryAfterMs?: number | null;
+  }) {
+    const now = new Date();
+    const nextAttempt = params.retryAfterMs == null ? null : new Date(now.getTime() + params.retryAfterMs);
+    const statusData = {
+      status: params.status,
+      ultimaTentativaEm: now,
+      proximaTentativaEm: nextAttempt,
+      cStat: params.cStat ?? null,
+      xMotivo: this.sanitizeSefazText(params.xMotivo),
+      resultadoConsulta: params.resultadoConsulta,
+      leaseId: null,
+      leaseAte: null
+    };
+    const update = await this.prisma.nfeXmlRecuperacao.updateMany({
+      where: {
+        nfeDocumentoId: params.documentoId,
+        clienteId: params.clienteId,
+        estabelecimentoId: params.estabelecimentoId,
+        leaseId: params.leaseId
+      },
+      data: statusData
+    });
+    if (update.count !== 1) throw new ConflictException('A consulta manual perdeu a reserva da pendencia antes de salvar o resultado.');
+    return { status: params.status, proximaTentativaEm: nextAttempt };
+  }
+
   async listAutomationManifestations(query: NfeAutomacaoQueryDto) {
     const rows = await this.prisma.nfeManifestacao.findMany({
       where: { clienteId: query.clienteId, ...(query.estabelecimentoId ? { estabelecimentoId: query.estabelecimentoId } : {}) },
@@ -673,9 +820,10 @@ export class NfeManifestacaoService {
     documentsReceived: number;
     schemas: string[];
     result: string;
+    source?: 'automatic' | 'manual';
   }) {
     this.logger.log(JSON.stringify({
-      tipoConsulta: 'consChNFe_automatica',
+      tipoConsulta: params.source === 'manual' ? 'consChNFe_manual' : 'consChNFe_automatica',
       ambiente: params.ambiente,
       actorType: params.actorType,
       httpStatus: params.httpStatus,

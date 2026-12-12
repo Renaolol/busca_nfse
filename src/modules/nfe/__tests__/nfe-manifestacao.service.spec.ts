@@ -34,7 +34,7 @@ describe('NfeManifestacaoService', () => {
     nfeSyncControle: { findMany: jest.fn() },
     nfeAutomacaoConfiguracao: { findMany: jest.fn(), findUnique: jest.fn(), upsert: jest.fn(), update: jest.fn() },
     nfeAutomacaoAuditoria: { create: jest.fn() },
-    nfeXmlRecuperacao: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), createMany: jest.fn(), updateMany: jest.fn(), update: jest.fn() }
+    nfeXmlRecuperacao: { findMany: jest.fn(), findFirst: jest.fn(), findUnique: jest.fn(), createMany: jest.fn(), updateMany: jest.fn(), update: jest.fn(), upsert: jest.fn() }
   };
   (prisma as any).$transaction = jest.fn((work: (transaction: typeof prisma) => unknown) => work(prisma));
   const storage = { hasObject: jest.fn(), getObject: jest.fn(), putObject: jest.fn() };
@@ -883,6 +883,51 @@ describe('NfeManifestacaoService', () => {
         ])
       })
     }));
+  });
+
+  it('prepares an on-demand XML query from the document key within the selected establishment', async () => {
+    prisma.nfeDocumento.findFirst.mockResolvedValueOnce({ ...document, vinculos: [] } as never);
+
+    const context = await service.getManualXmlQueryContext('doc-1', 'cliente-1', 'estab-1');
+
+    expect(prisma.nfeDocumento.findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: 'doc-1', OR: [
+        { clienteId: 'cliente-1', estabelecimentoId: 'estab-1' },
+        { vinculos: { some: { clienteId: 'cliente-1', estabelecimentoId: 'estab-1' } } }
+      ] }
+    }));
+    expect(context).toEqual({
+      clienteId: 'cliente-1', estabelecimentoId: 'estab-1', ambiente: NfeAmbiente.producao,
+      chaveAcesso: validAccessKey, actorType: 'CPF'
+    });
+  });
+
+  it('persists manual XML query attempts and schedules the next recovery without schema changes', async () => {
+    const context = { documentoId: 'doc-1', clienteId: 'cliente-1', estabelecimentoId: 'estab-1', ambiente: NfeAmbiente.producao };
+    const leaseId = await service.claimManualXmlQuery(context);
+    const result = await service.recordManualXmlQueryResult({
+      ...context, leaseId,
+      status: 'aguardando_xml', cStat: '138', xMotivo: 'Somente resumo', resultadoConsulta: '138', retryAfterMs: 6 * 60 * 60 * 1000
+    });
+
+    expect(prisma.nfeAutomacaoConfiguracao.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ cienciaAutomatica: false, recuperacaoXmlAutomatica: false, autorizacaoAtiva: false })
+    }));
+    expect(prisma.nfeXmlRecuperacao.createMany).toHaveBeenCalledWith(expect.objectContaining({
+      data: [expect.objectContaining({ nfeDocumentoId: 'doc-1', status: 'aguardando_xml' })], skipDuplicates: true
+    }));
+    expect(prisma.nfeXmlRecuperacao.updateMany).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      where: expect.objectContaining({
+        nfeDocumentoId: 'doc-1', clienteId: 'cliente-1', estabelecimentoId: 'estab-1',
+        OR: expect.arrayContaining([expect.objectContaining({ leaseAte: null })])
+      }),
+      data: expect.objectContaining({ leaseId: expect.any(String), tentativas: { increment: 1 } })
+    }));
+    expect(prisma.nfeXmlRecuperacao.updateMany).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      where: expect.objectContaining({ leaseId }),
+      data: expect.objectContaining({ status: 'aguardando_xml', cStat: '138', leaseId: null })
+    }));
+    expect(result).toMatchObject({ status: 'aguardando_xml', proximaTentativaEm: expect.any(Date) });
   });
 
   it('blocks automatic Science when the official ten-day deadline has expired', async () => {
