@@ -3167,7 +3167,7 @@ function onDocumentChange(event) {
     const submitButton = form.querySelector('[data-nfe-automation-bulk-submit]');
     if (submitButton) {
       submitButton.disabled = selectedCount === 0;
-      submitButton.textContent = `Ativar e enfileirar ${selectedCount} escopo(s)`;
+      submitButton.textContent = `Ativar fluxo automático em ${selectedCount} escopo(s)`;
     }
     return;
   }
@@ -6688,20 +6688,15 @@ function getNfeAutomationControls() {
     .sort((a, b) => `${a.cliente}|${a.estabelecimento}|${a.ambiente}`.localeCompare(`${b.cliente}|${b.estabelecimento}|${b.ambiente}`));
 }
 
-function getNfeAutomationCpfControls() {
-  return getNfeAutomationControls().filter((control) => normalizeDigits(control.cnpjConsulta || '').length === 11);
-}
-
 function renderNfeAutomationPanel() {
   const controls = getNfeAutomationControls();
-  const cpfControls = getNfeAutomationCpfControls();
   const bulkSelectionEnabled = state.nfeAutomation.bulkLoaded && !state.nfeAutomation.bulkLoading;
   const bulkSettingsByScope = new Map(state.nfeAutomation.bulkSettings.map((item) => [
     `${item.clienteId}|${item.estabelecimentoId}|${item.ambiente}`,
     item
   ]));
-  const bulkControlRows = cpfControls.length
-    ? cpfControls.map((control) => {
+  const bulkControlRows = controls.length
+    ? controls.map((control) => {
       const scopeKey = `${control.clientId}|${control.estabelecimentoId}|${control.ambiente}`;
       const setting = bulkSettingsByScope.get(scopeKey);
       const authorized = Boolean(setting?.autorizacaoAtiva && setting?.cienciaAutomatica);
@@ -6719,15 +6714,15 @@ function renderNfeAutomationPanel() {
           <input type="checkbox" name="controleIds" value="${escapeHtml(control.id)}" data-action="nfe-automation-bulk-select-control" ${bulkSelectionEnabled ? '' : 'disabled'} />
           <span class="nfe-automation-bulk-row-main">
             <strong>${escapeHtml(control.cliente)} · ${escapeHtml(control.estabelecimento)}</strong>
-            <small>CPF ${escapeHtml(formatCpfCnpj(control.cnpjConsulta))} · ${escapeHtml(mapNfeAmbienteLabel(control.ambiente))} · Rotina ${escapeHtml(control.status || 'sem status')}</small>
+            <small>CPF/CNPJ ${escapeHtml(formatCpfCnpj(control.cnpjConsulta))} · ${escapeHtml(mapNfeAmbienteLabel(control.ambiente))} · Rotina ${escapeHtml(control.status || 'sem status')}</small>
           </span>
           ${statusBadge(currentStatus, statusTone)}
         </label>
       `;
     }).join('')
-    : '<div class="table-state">Nenhum controle de NF-e por CPF foi encontrado.</div>';
+    : '<div class="table-state">Nenhum controle de NF-e foi encontrado.</div>';
   const bulkStatusText = state.nfeAutomation.bulkLoading
-    ? 'Consultando autorizações dos escopos CPF…'
+    ? 'Consultando autorizações dos escopos selecionados…'
     : state.nfeAutomation.bulkError
       ? state.nfeAutomation.bulkError
       : state.nfeAutomation.bulkLoaded
@@ -6851,11 +6846,11 @@ function renderNfeAutomationPanel() {
   }
 
   return `
-    <section class="nfe-automation-bulk-card" aria-label="Recuperação de XML de produtores CPF">
+    <section class="nfe-automation-bulk-card" aria-label="Ciência e recuperação automática de XML">
       <div class="nfe-automation-bulk-heading">
         <div>
-          <h3 class="card-title">Recuperar notas recebidas de produtores CPF</h3>
-          <p class="card-subtitle">Selecione os produtores e ambientes. O sistema enfileira os resumos existentes e acompanha os próximos documentos.</p>
+          <h3 class="card-title">Ativar Ciência e baixa automática</h3>
+          <p class="card-subtitle">Selecione os estabelecimentos e ambientes. O sistema processa resumos existentes e futuros: envia Ciência autorizada e consulta o XML automaticamente.</p>
         </div>
         <button class="btn secondary" type="button" data-action="nfe-automation-bulk-refresh" ${state.nfeAutomation.bulkLoading ? 'disabled' : ''}>${state.nfeAutomation.bulkLoading ? 'Consultando…' : 'Atualizar autorizações'}</button>
       </div>
@@ -6864,8 +6859,8 @@ function renderNfeAutomationPanel() {
         <div class="nfe-automation-bulk-list">
           <div class="nfe-automation-bulk-list-header">
             <label>
-              <input type="checkbox" data-action="nfe-automation-bulk-select-all" ${bulkSelectionEnabled && cpfControls.length ? '' : 'disabled'} />
-              <strong>Selecionar todos os escopos CPF (${cpfControls.length})</strong>
+              <input type="checkbox" data-action="nfe-automation-bulk-select-all" ${bulkSelectionEnabled && controls.length ? '' : 'disabled'} />
+              <strong>Selecionar todos os escopos (${controls.length})</strong>
             </label>
             <span data-nfe-automation-bulk-count>0 escopo(s) selecionado(s)</span>
           </div>
@@ -6875,10 +6870,10 @@ function renderNfeAutomationPanel() {
           <input name="confirmacaoExpressa" type="checkbox" />
           Autorizo expressamente o envio automático de Ciência da Operação para os escopos selecionados, incluindo resumos atuais e futuros, até revogar a autorização.
         </label>
-        <p class="card-subtitle nfe-automation-bulk-warning">Ciência envia um evento fiscal à SEFAZ, não confirma o recebimento e não pode ser desfeita após o envio. Notas fora do prazo de 10 dias, com manifestação conclusiva ou sem certificado compatível não terão XML recuperado por este fluxo. A rotina de busca NF-e precisa estar ativa; a fila é processada gradualmente, até 3 notas por ciclo automático.</p>
+        <p class="card-subtitle nfe-automation-bulk-warning">A autorização expressa é obrigatória porque Ciência envia um evento fiscal à SEFAZ e não pode ser desfeita. O fluxo consulta e salva o XML após Ciência aceita; documentos fora do prazo, com manifestação conclusiva ou sem certificado compatível permanecem pendentes. A rotina automática precisa estar ativa e processa até 3 notas por ciclo, normalmente a cada 5 minutos.</p>
         <div class="stack-actions nfe-automation-bulk-actions">
           <span data-nfe-automation-bulk-progress role="status"></span>
-          <button class="btn primary" type="submit" data-nfe-automation-bulk-submit disabled>Ativar e enfileirar 0 escopo(s)</button>
+          <button class="btn primary" type="submit" data-nfe-automation-bulk-submit disabled>Ativar fluxo automático em 0 escopo(s)</button>
         </div>
       </form>
     </section>
@@ -7014,7 +7009,7 @@ async function loadNfeManifestationSoapResponse(documentId, clientId, manifestat
 
 async function loadNfeAutomationBulkData() {
   const requestId = state.nfeAutomation.bulkRequestId + 1;
-  const clientIds = [...new Set(getNfeAutomationCpfControls().map((control) => control.clientId).filter(Boolean))];
+  const clientIds = [...new Set(getNfeAutomationControls().map((control) => control.clientId).filter(Boolean))];
   state.nfeAutomation = {
     ...state.nfeAutomation,
     bulkRequestId: requestId,
@@ -7033,15 +7028,15 @@ async function loadNfeAutomationBulkData() {
     try {
       const rows = await apiRequest(`/nfe/automacao/configuracoes?clienteId=${encodeURIComponent(clientId)}`, { cache: false });
       if (Array.isArray(rows)) {
-        settings.push(...rows.filter((item) => item.actorType === 'CPF'));
+        settings.push(...rows);
       }
     } catch (error) {
-      const control = getNfeAutomationCpfControls().find((item) => item.clientId === clientId);
+      const control = getNfeAutomationControls().find((item) => item.clientId === clientId);
       failures.push({ cliente: control?.cliente || clientId, message: toErrorMessage(error) });
     }
     const status = document.querySelector('.nfe-automation-bulk-status');
     if (status && clientIds.length) {
-      status.textContent = `Consultando produtor ${index + 1} de ${clientIds.length}…`;
+      status.textContent = `Consultando cliente ${index + 1} de ${clientIds.length}…`;
     }
   }
 
@@ -7069,9 +7064,9 @@ async function submitNfeAutomationBulkForm(form) {
   }
   const formData = new FormData(form);
   const selectedIds = new Set(formData.getAll('controleIds').map((value) => String(value || '').trim()).filter(Boolean));
-  const selectedControls = getNfeAutomationCpfControls().filter((control) => selectedIds.has(control.id));
+  const selectedControls = getNfeAutomationControls().filter((control) => selectedIds.has(control.id));
   if (!selectedControls.length) {
-    pushToast('Selecione ao menos um produtor CPF e ambiente.', 'error');
+    pushToast('Selecione ao menos um estabelecimento e ambiente.', 'error');
     return;
   }
   if (!formData.has('confirmacaoExpressa')) {
@@ -7134,7 +7129,7 @@ async function submitNfeAutomationBulkForm(form) {
   if (submitButton) {
     submitButton.disabled = false;
     const count = selectedControls.length;
-    submitButton.textContent = `Ativar e enfileirar ${count} escopo(s)`;
+    submitButton.textContent = `Ativar fluxo automático em ${count} escopo(s)`;
   }
   await loadNfeAutomationBulkData();
   if (state.nfeAutomation.controlId && selectedControls.some((control) => control.id === state.nfeAutomation.controlId)) {
