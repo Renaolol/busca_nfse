@@ -28,6 +28,7 @@ export interface NfeManifestacaoDiagnostics {
   soapOperation: string | null;
   soapAction?: string | null;
   soapInputShape?: 'string' | 'any' | null;
+  soapInputStyle?: 'wrapped' | 'bare' | null;
   responseContentType: string | null;
   responseBytes: number | null;
   soapFaultCode: string | null;

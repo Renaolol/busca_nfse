@@ -31,6 +31,28 @@ function manifestationWsdl(
     </wsdl:definitions>`;
 }
 
+function bareManifestationWsdl(inputShape: 'string' | 'any'): string {
+  const payloadType = inputShape === 'string'
+    ? 'type="xsd:string"'
+    : '<xsd:complexType><xsd:sequence><xsd:any minOccurs="0" maxOccurs="unbounded" processContents="lax" /></xsd:sequence></xsd:complexType>';
+  return `
+    <wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/"
+      xmlns:soap12="http://schemas.xmlsoap.org/wsdl/soap12/"
+      xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+      xmlns:tns="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4"
+      targetNamespace="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4">
+      <wsdl:types><xsd:schema targetNamespace="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4">
+        <xsd:element name="nfeDadosMsg" ${payloadType.startsWith('type=') ? payloadType : ''}>${payloadType.startsWith('<') ? payloadType : ''}</xsd:element>
+      </xsd:schema></wsdl:types>
+      <wsdl:message name="nfeRecepcaoEventoNFInput"><wsdl:part name="nfeDadosMsg" element="tns:nfeDadosMsg" /></wsdl:message>
+      <wsdl:portType name="NFeRecepcaoEvento4Soap"><wsdl:operation name="nfeRecepcaoEventoNF"><wsdl:input message="tns:nfeRecepcaoEventoNFInput" /></wsdl:operation></wsdl:portType>
+      <wsdl:binding name="NFeRecepcaoEvento4Soap12" type="tns:NFeRecepcaoEvento4Soap">
+        <soap12:binding transport="http://schemas.xmlsoap.org/soap/http" />
+        <wsdl:operation name="nfeRecepcaoEventoNF"><soap12:operation soapAction="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4/nfeRecepcaoEventoNF" /><wsdl:input><soap12:body use="literal" /></wsdl:input></wsdl:operation>
+      </wsdl:binding>
+    </wsdl:definitions>`;
+}
+
 describe('RealNfeDistribuicaoClient', () => {
   it('aplica a raiz ISRG YR somente ao endpoint oficial de manifestacao e preserva TLS validado', () => {
     const originalRejectUnauthorized = process.env.NFE_DISTRIBUICAO_REJECT_UNAUTHORIZED;
@@ -342,6 +364,10 @@ describe('RealNfeDistribuicaoClient', () => {
       operation: 'nfeRecepcaoEvento' | 'nfeRecepcaoEventoNF';
       soapAction: string;
       inputShape: 'string' | 'any';
+      inputStyle: 'wrapped' | 'bare';
+      inputElementName: string;
+      inputElementNamespace: string;
+      payloadElementName: string;
     };
     const client = new RealNfeDistribuicaoClient({} as never, {} as never, {} as never) as unknown as {
       parseManifestacaoWsdl(wsdl: string): Contract;
@@ -374,7 +400,11 @@ describe('RealNfeDistribuicaoClient', () => {
     expect(anyContract).toEqual({
       operation: 'nfeRecepcaoEventoNF',
       soapAction: 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4/nfeRecepcaoEventoNF',
-      inputShape: 'any'
+      inputShape: 'any',
+      inputStyle: 'wrapped',
+      inputElementName: 'nfeRecepcaoEventoNF',
+      inputElementNamespace: 'http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4',
+      payloadElementName: 'nfeDadosMsg'
     });
     expect(stringContract.inputShape).toBe('string');
     expect(anyEnvelope).toContain('<nfeRecepcaoEventoNF xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4">');
@@ -383,6 +413,12 @@ describe('RealNfeDistribuicaoClient', () => {
     expect(stringEnvelope).toContain('&lt;envEvento');
     expect(() => client.validateManifestacaoSoapEnvelope(anyEnvelope, eventXml, anyContract, publicPem)).not.toThrow();
     expect(() => client.validateManifestacaoSoapEnvelope(stringEnvelope, eventXml, stringContract, publicPem)).not.toThrow();
+
+    const bareContract = client.parseManifestacaoWsdl(bareManifestationWsdl('any'));
+    const bareEnvelope = client.buildManifestacaoSoapEnvelope(eventXml, bareContract);
+    expect(bareContract.inputStyle).toBe('bare');
+    expect(bareEnvelope).toContain('<Body><nfeDadosMsg xmlns="http://www.portalfiscal.inf.br/nfe/wsdl/NFeRecepcaoEvento4"><envEvento');
+    expect(() => client.validateManifestacaoSoapEnvelope(bareEnvelope, eventXml, bareContract, publicPem)).not.toThrow();
   });
 
   it('resolve o tipo de nfeDadosMsg pelo wrapper da operacao escolhida no WSDL', () => {

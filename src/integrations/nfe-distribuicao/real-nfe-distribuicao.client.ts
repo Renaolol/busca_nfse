@@ -50,6 +50,10 @@ type ManifestacaoWsdlContract = {
   operation: 'nfeRecepcaoEvento' | 'nfeRecepcaoEventoNF';
   soapAction: string;
   inputShape: 'string' | 'any';
+  inputStyle: 'wrapped' | 'bare';
+  inputElementName: string;
+  inputElementNamespace: string;
+  payloadElementName: string;
 };
 
 @Injectable()
@@ -234,7 +238,8 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
           error,
           soapOperation: contract.operation,
           soapAction: contract.soapAction,
-          soapInputShape: contract.inputShape
+          soapInputShape: contract.inputShape,
+          soapInputStyle: contract.inputStyle
         })
       );
     }
@@ -260,7 +265,8 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
           error,
           soapOperation: contract.operation,
           soapAction: contract.soapAction,
-          soapInputShape: contract.inputShape
+          soapInputShape: contract.inputShape,
+          soapInputStyle: contract.inputStyle
         })
       );
     }
@@ -273,6 +279,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
         soapOperation: contract.operation,
         soapAction: contract.soapAction,
         soapInputShape: contract.inputShape,
+        soapInputStyle: contract.inputStyle,
         response
       });
       throw new NfeManifestacaoClientError(this.manifestacaoResponseErrorMessage(error, response.statusCode, diagnostics), true, 'response', eventXml, response.body, diagnostics);
@@ -283,6 +290,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
         soapOperation: contract.operation,
         soapAction: contract.soapAction,
         soapInputShape: contract.inputShape,
+        soapInputStyle: contract.inputStyle,
         response
       });
       throw new NfeManifestacaoClientError(
@@ -299,6 +307,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       soapOperation: contract.operation,
       soapAction: contract.soapAction,
       soapInputShape: contract.inputShape,
+      soapInputStyle: contract.inputStyle,
       response
     });
     return {
@@ -550,10 +559,11 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
         );
         const soapAction = soapOperation?.getAttribute('soapAction')?.trim() ||
           `${RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE}/${operationName}`;
+        const inputContract = this.resolveManifestacaoInputContract(document, binding, operation, operationName);
         return {
           operation: operationName,
           soapAction,
-          inputShape: this.resolveManifestacaoInputShape(document, operationName)
+          ...inputContract
         };
       }
     }
@@ -570,74 +580,222 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
     return elements;
   }
 
-  private resolveManifestacaoInputShape(document: Document, operationName: string): 'string' | 'any' {
-    const operationWrappers = Array.from(document.getElementsByTagNameNS(
-      RealNfeDistribuicaoClient.XSD_NAMESPACE,
-      'element'
-    )).filter((element) =>
-      element.getAttribute('name') === operationName &&
-      (element.parentNode as Element | null)?.namespaceURI === RealNfeDistribuicaoClient.XSD_NAMESPACE &&
-      (element.parentNode as Element | null)?.localName === 'schema'
+  private resolveManifestacaoInputContract(
+    document: Document,
+    binding: Element,
+    bindingOperation: Element,
+    operationName: string
+  ): Pick<ManifestacaoWsdlContract,
+    'inputShape' | 'inputStyle' | 'inputElementName' | 'inputElementNamespace' | 'payloadElementName'> {
+    const definitionsNamespace = document.documentElement.getAttribute('targetNamespace') ?? '';
+    const bindingType = this.resolveWsdlQName(binding, binding.getAttribute('type'), definitionsNamespace);
+    const portTypes = this.findWsdlDefinitions(document, 'portType', bindingType.namespaceURI, bindingType.localName);
+    if (portTypes.length !== 1) {
+      throw new Error(`O WSDL oficial nao vincula ${operationName} a um portType unico.`);
+    }
+
+    const portTypeOperation = this.directXmlElements(portTypes[0]).find((element) =>
+      element.namespaceURI === RealNfeDistribuicaoClient.WSDL_NAMESPACE &&
+      element.localName === 'operation' &&
+      element.getAttribute('name') === operationName
     );
-    if (operationWrappers.length !== 1) {
-      throw new Error(`O WSDL oficial nao declara um elemento de entrada unico para ${operationName}.`);
+    const portTypeInput = portTypeOperation && this.directXmlElements(portTypeOperation).find((element) =>
+      element.namespaceURI === RealNfeDistribuicaoClient.WSDL_NAMESPACE && element.localName === 'input'
+    );
+    if (!portTypeInput) {
+      throw new Error(`O WSDL oficial nao declara a entrada da operacao ${operationName} no portType.`);
     }
 
-    const operationWrapper = operationWrappers[0];
-    let payloadElements = Array.from(operationWrapper.getElementsByTagNameNS(
+    const inputMessage = this.resolveWsdlQName(
+      portTypeInput,
+      portTypeInput.getAttribute('message'),
+      definitionsNamespace
+    );
+    const messages = this.findWsdlDefinitions(document, 'message', inputMessage.namespaceURI, inputMessage.localName);
+    if (messages.length !== 1) {
+      throw new Error(`O WSDL oficial nao declara uma mensagem de entrada unica para ${operationName}.`);
+    }
+
+    const messageParts = this.directXmlElements(messages[0]).filter((element) =>
+      element.namespaceURI === RealNfeDistribuicaoClient.WSDL_NAMESPACE && element.localName === 'part'
+    );
+    const bindingInput = this.directXmlElements(bindingOperation).find((element) =>
+      element.namespaceURI === RealNfeDistribuicaoClient.WSDL_NAMESPACE && element.localName === 'input'
+    );
+    const soapBody = bindingInput && this.directXmlElements(bindingInput).find((element) =>
+      element.namespaceURI === RealNfeDistribuicaoClient.SOAP12_WSDL_NAMESPACE && element.localName === 'body'
+    );
+    const bodyPartNames = soapBody?.getAttribute('parts')?.trim().split(/\s+/).filter(Boolean) ?? [];
+    const selectedParts = bodyPartNames.length
+      ? messageParts.filter((part) => bodyPartNames.includes(part.getAttribute('name') ?? ''))
+      : messageParts.length === 1
+        ? messageParts
+        : messageParts.filter((part) => part.getAttribute('name') === 'nfeDadosMsg');
+    if (selectedParts.length !== 1) {
+      throw new Error(`O WSDL oficial nao identifica uma parte de entrada unica para ${operationName}.`);
+    }
+
+    const part = selectedParts[0];
+    const partElementName = part.getAttribute('element');
+    if (partElementName) {
+      const elementQName = this.resolveWsdlQName(part, partElementName, inputMessage.namespaceURI);
+      const declarations = this.findWsdlSchemaElements(document, elementQName.namespaceURI, elementQName.localName);
+      if (declarations.length !== 1) {
+        throw new Error(`O WSDL oficial nao declara o elemento ${elementQName.localName} referenciado por ${operationName}.`);
+      }
+
+      const inputElement = declarations[0];
+      const payloadElements = this.findWsdlSchemaChildren(document, inputElement, 'nfeDadosMsg');
+      const inputStyle: ManifestacaoWsdlContract['inputStyle'] = payloadElements.length === 1
+        ? 'wrapped'
+        : payloadElements.length === 0 && inputElement.getAttribute('name') === 'nfeDadosMsg'
+          ? 'bare'
+          : (() => { throw new Error(`A entrada WSDL de ${operationName} nao contem nfeDadosMsg de forma inequívoca.`); })();
+      const payloadElement = inputStyle === 'wrapped' ? payloadElements[0] : inputElement;
+      return {
+        inputShape: this.classifyManifestacaoInputShape(document, payloadElement),
+        inputStyle,
+        inputElementName: inputElement.getAttribute('name') ?? '',
+        inputElementNamespace: (inputElement.parentNode as Element).getAttribute('targetNamespace') ?? '',
+        payloadElementName: 'nfeDadosMsg'
+      };
+    }
+
+    const partType = part.getAttribute('type');
+    if (!partType) {
+      throw new Error(`A parte de entrada do WSDL para ${operationName} nao declara element nem type.`);
+    }
+    const typeQName = this.resolveWsdlQName(part, partType, inputMessage.namespaceURI);
+    const shape = this.classifyManifestacaoType(document, typeQName.namespaceURI, typeQName.localName);
+    const bindingStyle = this.directXmlElements(binding).find((element) =>
+      element.namespaceURI === RealNfeDistribuicaoClient.SOAP12_WSDL_NAMESPACE && element.localName === 'binding'
+    )?.getAttribute('style');
+    const inputStyle: ManifestacaoWsdlContract['inputStyle'] = bindingStyle === 'rpc' ? 'wrapped' : 'bare';
+    return {
+      inputShape: shape,
+      inputStyle,
+      inputElementName: inputStyle === 'wrapped' ? operationName : part.getAttribute('name') ?? 'nfeDadosMsg',
+      inputElementNamespace: inputMessage.namespaceURI,
+      payloadElementName: part.getAttribute('name') || 'nfeDadosMsg'
+    };
+  }
+
+  private resolveWsdlQName(element: Element, value: string | null, fallbackNamespace: string): { localName: string; namespaceURI: string } {
+    const qualifiedName = String(value || '').trim();
+    const separator = qualifiedName.indexOf(':');
+    const prefix = separator >= 0 ? qualifiedName.slice(0, separator) : null;
+    const localName = separator >= 0 ? qualifiedName.slice(separator + 1) : qualifiedName;
+    if (!localName) throw new Error('O WSDL oficial contem uma referencia QName vazia.');
+    const namespaceURI = prefix
+      ? element.lookupNamespaceURI(prefix)
+      : element.lookupNamespaceURI(null) || fallbackNamespace;
+    if (!namespaceURI) throw new Error(`O WSDL oficial contem um prefixo nao declarado em ${qualifiedName}.`);
+    return { localName, namespaceURI };
+  }
+
+  private findWsdlDefinitions(document: Document, localName: string, namespaceURI: string, name: string): Element[] {
+    return this.directXmlElements(document.documentElement).filter((element) =>
+      element.namespaceURI === RealNfeDistribuicaoClient.WSDL_NAMESPACE &&
+      element.localName === localName &&
+      element.getAttribute('name') === name &&
+      document.documentElement.getAttribute('targetNamespace') === namespaceURI
+    );
+  }
+
+  private findWsdlSchemaElements(document: Document, namespaceURI: string, name: string): Element[] {
+    const schemas = Array.from(document.getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.XSD_NAMESPACE,
+      'schema'
+    )).filter((schema) => schema.getAttribute('targetNamespace') === namespaceURI);
+    return schemas.flatMap((schema) => this.directXmlElements(schema).filter((element) =>
+      element.namespaceURI === RealNfeDistribuicaoClient.XSD_NAMESPACE &&
+      element.localName === 'element' && element.getAttribute('name') === name
+    ));
+  }
+
+  private findWsdlSchemaChildren(document: Document, parent: Element, name: string): Element[] {
+    let candidates = Array.from(parent.getElementsByTagNameNS(
       RealNfeDistribuicaoClient.XSD_NAMESPACE,
       'element'
-    )).filter((element) => element.getAttribute('name') === 'nfeDadosMsg');
+    )).filter((element) => element.getAttribute('name') === name);
+    if (candidates.length) return candidates;
 
-    if (payloadElements.length === 0) {
-      const typeName = (operationWrapper.getAttribute('type') ?? '').split(':').pop()?.trim();
-      const schema = operationWrapper.parentNode as Element;
-      if (typeName) {
-        const namedTypes = Array.from(document.getElementsByTagNameNS(
-          RealNfeDistribuicaoClient.XSD_NAMESPACE,
-          'complexType'
-        )).filter((element) =>
-          element.getAttribute('name') === typeName &&
-          (element.parentNode as Element | null)?.namespaceURI === RealNfeDistribuicaoClient.XSD_NAMESPACE &&
-          (element.parentNode as Element).localName === 'schema' &&
-          (element.parentNode as Element).getAttribute('targetNamespace') === schema.getAttribute('targetNamespace')
-        );
-        if (namedTypes.length === 1) {
-          payloadElements = Array.from(namedTypes[0].getElementsByTagNameNS(
-            RealNfeDistribuicaoClient.XSD_NAMESPACE,
-            'element'
-          )).filter((element) => element.getAttribute('name') === 'nfeDadosMsg');
-        }
-      }
-    }
+    const typeReference = parent.getAttribute('type');
+    if (!typeReference) return [];
+    const typeQName = this.resolveWsdlQName(
+      parent,
+      typeReference,
+      (parent.parentNode as Element).getAttribute('targetNamespace') ?? ''
+    );
+    const complexTypes = Array.from(document.getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.XSD_NAMESPACE,
+      'complexType'
+    )).filter((element) => {
+      const schema = element.parentNode as Element | null;
+      return schema?.namespaceURI === RealNfeDistribuicaoClient.XSD_NAMESPACE &&
+        schema.localName === 'schema' &&
+        schema.getAttribute('targetNamespace') === typeQName.namespaceURI &&
+        element.getAttribute('name') === typeQName.localName;
+    });
+    candidates = complexTypes.flatMap((type) => Array.from(type.getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.XSD_NAMESPACE,
+      'element'
+    )).filter((element) => element.getAttribute('name') === name));
+    return candidates;
+  }
 
-    if (payloadElements.length !== 1) {
-      throw new Error(`O WSDL oficial nao declara um nfeDadosMsg unico para ${operationName}.`);
+  private classifyManifestacaoInputShape(document: Document, element: Element): 'string' | 'any' {
+    const typeReference = element.getAttribute('type');
+    if (typeReference) {
+      const typeQName = this.resolveWsdlQName(
+        element,
+        typeReference,
+        (element.parentNode as Element).getAttribute('targetNamespace') ?? ''
+      );
+      return this.classifyManifestacaoType(document, typeQName.namespaceURI, typeQName.localName, element);
     }
-    const localName = (qname: string) => qname.split(':').pop()?.trim() ?? '';
+    if (element.getElementsByTagNameNS(RealNfeDistribuicaoClient.XSD_NAMESPACE, 'any').length > 0) return 'any';
+    throw new Error('O WSDL oficial nao declara nfeDadosMsg como xsd:string ou elemento XML.');
+  }
 
-    if (localName(payloadElements[0].getAttribute('type') || '') === 'string') {
-      return 'string';
-    }
-    if (
-      localName(payloadElements[0].getAttribute('type') || '') === 'anyType' ||
-      payloadElements[0].getElementsByTagNameNS(RealNfeDistribuicaoClient.XSD_NAMESPACE, 'any').length > 0
-    ) {
-      return 'any';
-    }
-    throw new Error(`O WSDL oficial nao declara nfeDadosMsg de ${operationName} como xsd:string ou elemento XML.`);
+  private classifyManifestacaoType(
+    document: Document,
+    namespaceURI: string,
+    localName: string,
+    inlineElement?: Element
+  ): 'string' | 'any' {
+    if (namespaceURI === RealNfeDistribuicaoClient.XSD_NAMESPACE && localName === 'string') return 'string';
+    if (namespaceURI === RealNfeDistribuicaoClient.XSD_NAMESPACE && localName === 'anyType') return 'any';
+    if (inlineElement?.getElementsByTagNameNS(RealNfeDistribuicaoClient.XSD_NAMESPACE, 'any').length) return 'any';
+
+    const typeNodes = Array.from(document.getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.XSD_NAMESPACE,
+      'complexType'
+    )).filter((element) => {
+      const schema = element.parentNode as Element | null;
+      return schema?.namespaceURI === RealNfeDistribuicaoClient.XSD_NAMESPACE &&
+        schema.localName === 'schema' &&
+        schema.getAttribute('targetNamespace') === namespaceURI &&
+        element.getAttribute('name') === localName;
+    });
+    if (typeNodes.length === 1 && typeNodes[0].getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.XSD_NAMESPACE,
+      'any'
+    ).length > 0) return 'any';
+    throw new Error(`O WSDL oficial nao declara nfeDadosMsg como xsd:string ou elemento XML (${localName}).`);
   }
 
   private buildManifestacaoSoapEnvelope(eventXml: string, contract: ManifestacaoWsdlContract): string {
     const payload = contract.inputShape === 'string' ? this.escapeXml(eventXml) : eventXml;
+    const inputElement = `<${contract.inputElementName} xmlns="${contract.inputElementNamespace}">`;
+    const payloadElement = `<${contract.payloadElementName} xmlns="${contract.inputElementNamespace}">${payload}</${contract.payloadElementName}>`;
+    const bodyPayload = contract.inputStyle === 'wrapped'
+      ? `${inputElement}${payloadElement}</${contract.inputElementName}>`
+      : `${inputElement}${payload}</${contract.inputElementName}>`;
     return [
       '<?xml version="1.0" encoding="utf-8"?>',
       `<Envelope xmlns="${RealNfeDistribuicaoClient.SOAP12_ENVELOPE_NAMESPACE}">`,
-      '<Body>',
-      `<${contract.operation} xmlns="${RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE}">`,
-      `<nfeDadosMsg xmlns="${RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE}">${payload}</nfeDadosMsg>`,
-      `</${contract.operation}>`,
-      '</Body>',
+      `<Body>${bodyPayload}</Body>`,
       '</Envelope>'
     ].join('');
   }
@@ -664,25 +822,31 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       throw new Error('A mensagem SOAP de manifestacao nao passou na validacao local.');
     }
 
-    const operations = Array.from(document.getElementsByTagNameNS(
-      RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE,
-      contract.operation
+    const bodies = Array.from(document.getElementsByTagNameNS(
+      RealNfeDistribuicaoClient.SOAP12_ENVELOPE_NAMESPACE,
+      'Body'
     ));
-    const operationParent = operations[0]?.parentNode as Element | null;
-    if (
-      operations.length !== 1 ||
-      operationParent?.localName !== 'Body' ||
-      operationParent?.namespaceURI !== RealNfeDistribuicaoClient.SOAP12_ENVELOPE_NAMESPACE
-    ) {
-      throw new Error('A mensagem SOAP nao corresponde a operacao declarada pelo WSDL oficial.');
+    if (bodies.length !== 1) throw new Error('A mensagem SOAP de manifestacao nao contem um Body unico.');
+
+    const inputElements = this.directXmlElements(bodies[0]).filter((element) =>
+      element.localName === contract.inputElementName &&
+      element.namespaceURI === contract.inputElementNamespace
+    );
+    if (inputElements.length !== 1) {
+      throw new Error('A mensagem SOAP nao corresponde a parte de entrada declarada pelo WSDL oficial.');
     }
 
-    const payloads = Array.from(document.getElementsByTagNameNS(
-      RealNfeDistribuicaoClient.MANIFESTACAO_SOAP_NAMESPACE,
-      'nfeDadosMsg'
-    ));
-    if (payloads.length !== 1 || payloads[0].parentNode !== operations[0]) {
-      throw new Error('A mensagem SOAP de manifestacao nao contem exatamente um nfeDadosMsg.');
+    const payloads = contract.inputStyle === 'wrapped'
+      ? this.directXmlElements(inputElements[0]).filter((element) =>
+        element.localName === contract.payloadElementName &&
+        element.namespaceURI === contract.inputElementNamespace
+      )
+      : inputElements;
+    if (
+      payloads.length !== 1 ||
+      (contract.inputStyle === 'wrapped' && inputElements[0].parentNode !== bodies[0])
+    ) {
+      throw new Error(`A mensagem SOAP de manifestacao nao contem exatamente um ${contract.payloadElementName}.`);
     }
 
     let signedDocument = eventXml;
@@ -946,6 +1110,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       soapOperation?: string;
       soapAction?: string;
       soapInputShape?: ManifestacaoWsdlContract['inputShape'];
+      soapInputStyle?: ManifestacaoWsdlContract['inputStyle'];
       response?: { statusCode: number; headers: IncomingHttpHeaders; body: string };
     } = {}
   ): NfeManifestacaoDiagnostics {
@@ -960,6 +1125,7 @@ export class RealNfeDistribuicaoClient implements NfeDistribuicaoClient, NfeMani
       soapOperation: options.soapOperation ?? null,
       soapAction: options.soapAction ?? null,
       soapInputShape: options.soapInputShape ?? null,
+      soapInputStyle: options.soapInputStyle ?? null,
       responseContentType: contentType?.slice(0, 160) ?? null,
       responseBytes: options.response ? Buffer.byteLength(options.response.body, 'utf8') : null,
       soapFaultCode: soapFault?.code ?? null,

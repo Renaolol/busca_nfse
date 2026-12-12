@@ -140,6 +140,7 @@ export class NfeController {
       diagnostico: { type: 'object', nullable: true, additionalProperties: true, properties: {
         soapOperation: { type: 'string', nullable: true }, soapAction: { type: 'string', nullable: true },
         soapInputShape: { type: 'string', enum: ['string', 'any'], nullable: true },
+        soapInputStyle: { type: 'string', enum: ['wrapped', 'bare'], nullable: true },
         requestMayHaveBeenSent: { type: 'boolean' }, httpStatus: { type: 'integer', nullable: true },
         responseContentType: { type: 'string', nullable: true }, responseBytes: { type: 'integer', nullable: true },
         soapFaultCode: { type: 'string', nullable: true }, soapFaultMessage: { type: 'string', nullable: true }
@@ -198,6 +199,7 @@ export class NfeController {
     diagnostico: { type: 'object', nullable: true, additionalProperties: true, properties: {
       soapOperation: { type: 'string', nullable: true }, soapAction: { type: 'string', nullable: true },
       soapInputShape: { type: 'string', enum: ['string', 'any'], nullable: true },
+      soapInputStyle: { type: 'string', enum: ['wrapped', 'bare'], nullable: true },
       requestMayHaveBeenSent: { type: 'boolean' }, httpStatus: { type: 'integer', nullable: true },
       responseContentType: { type: 'string', nullable: true }, responseBytes: { type: 'integer', nullable: true },
       soapFaultCode: { type: 'string', nullable: true }, soapFaultMessage: { type: 'string', nullable: true }
@@ -261,7 +263,7 @@ export class NfeController {
   } } } })
   @ApiOperation({
     summary: 'Lista resumos, Ciências e recuperações XML pendentes no escopo do cliente.',
-    description: 'Cada item inclui ultima tentativa, proxima tentativa, cStat/xMotivo e status detalhado para o cliente e estabelecimento vinculados ao documento. tentativasEnvio conta os envios SOAP reais; tentativasRecuperacao conta execucoes da fila de recuperacao de XML. ultimaTentativaEnvio.diagnostico informa etapa, se o POST pode ter sido enviado, HTTP, operacao, action WSDL, formato do nfeDadosMsg, erro de transporte, Fault SOAP e duracao; retornoSoapDisponivel indica se a resposta foi arquivada para consulta pelo endpoint de retorno. Estados de certificado distinguem ausencia, inatividade, expiracao, titular incompativel e arquivo/storage indisponivel. Ciencia aguardando autorizacao fica parada ate consentimento expresso; estados de certificado elegiveis sao reavaliados automaticamente apos seis horas.'
+    description: 'Cada item inclui ultima tentativa, proxima tentativa, cStat/xMotivo e status detalhado para o cliente e estabelecimento vinculados ao documento. tentativasEnvio conta os envios SOAP reais; tentativasRecuperacao conta execucoes da fila de recuperacao de XML. ultimaTentativaEnvio.diagnostico informa etapa, se o POST pode ter sido enviado, HTTP, operacao, action WSDL, estilo (wrapped/bare) e tipo do nfeDadosMsg, erro de transporte, Fault SOAP e duracao; retornoSoapDisponivel indica se a resposta foi arquivada para consulta pelo endpoint de retorno. Estados de certificado distinguem ausencia, inatividade, expiracao, titular incompativel e arquivo/storage indisponivel. Ciencia aguardando autorizacao fica parada ate consentimento expresso; estados de certificado elegiveis sao reavaliados automaticamente apos seis horas.'
   })
   @TenantScope({ source: 'query', key: 'clienteId', required: true })
   getAutomacaoPendencias(@Query() query: NfeAutomacaoQueryDto) {

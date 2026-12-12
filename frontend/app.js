@@ -6759,7 +6759,9 @@ function renderNfeAutomationPanel() {
             diagnostic.failureStage ? `etapa ${stageLabels[diagnostic.failureStage] || diagnostic.failureStage}` : '',
             diagnostic.httpStatus != null ? `HTTP ${diagnostic.httpStatus}` : '',
             diagnostic.soapOperation ? `operação SOAP ${diagnostic.soapOperation}` : '',
-            diagnostic.soapInputShape ? `nfeDadosMsg ${diagnostic.soapInputShape}` : '',
+            diagnostic.soapInputStyle || diagnostic.soapInputShape
+              ? `entrada WSDL ${[diagnostic.soapInputStyle, diagnostic.soapInputShape].filter(Boolean).join(' / ')}`
+              : '',
             diagnostic.soapAction ? `action WSDL ${diagnostic.soapAction}` : '',
             diagnostic.requestMayHaveBeenSent === true ? 'requisição pode ter sido enviada' : diagnostic.requestMayHaveBeenSent === false ? 'requisição não enviada' : '',
             diagnostic.transportErrorCode || '',

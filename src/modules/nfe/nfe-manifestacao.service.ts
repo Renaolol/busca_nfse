@@ -1388,6 +1388,7 @@ export class NfeManifestacaoService {
       soapOperation: null,
       soapAction: null,
       soapInputShape: null,
+      soapInputStyle: null,
       responseContentType: null,
       responseBytes: null,
       soapFaultCode: null,
@@ -1412,6 +1413,9 @@ export class NfeManifestacaoService {
     if (soapAction) result.soapAction = soapAction;
     if (diagnostics.soapInputShape === 'string' || diagnostics.soapInputShape === 'any') {
       result.soapInputShape = diagnostics.soapInputShape;
+    }
+    if (diagnostics.soapInputStyle === 'wrapped' || diagnostics.soapInputStyle === 'bare') {
+      result.soapInputStyle = diagnostics.soapInputStyle;
     }
     const contentType = diagnostics.responseContentType?.replace(/[\r\n\t]/g, ' ').slice(0, 160);
     if (contentType) result.responseContentType = contentType;
@@ -1441,6 +1445,7 @@ export class NfeManifestacaoService {
     if (typeof source.soapOperation === 'string') output.soapOperation = source.soapOperation.slice(0, 80);
     if (typeof source.soapAction === 'string') output.soapAction = source.soapAction.replace(/[\r\n\t]/g, ' ').slice(0, 240);
     if (source.soapInputShape === 'string' || source.soapInputShape === 'any') output.soapInputShape = source.soapInputShape;
+    if (source.soapInputStyle === 'wrapped' || source.soapInputStyle === 'bare') output.soapInputStyle = source.soapInputStyle;
     if (typeof source.responseContentType === 'string') output.responseContentType = source.responseContentType.slice(0, 160);
     if (typeof source.responseBytes === 'number' && Number.isInteger(source.responseBytes)) output.responseBytes = source.responseBytes;
     if (typeof source.soapFaultCode === 'string') output.soapFaultCode = this.sanitizeSefazText(source.soapFaultCode);
@@ -1867,6 +1872,7 @@ export class NfeManifestacaoService {
       soapOperation: diagnostics?.soapOperation ?? null,
       soapAction: diagnostics?.soapAction ?? null,
       soapInputShape: diagnostics?.soapInputShape ?? null,
+      soapInputStyle: diagnostics?.soapInputStyle ?? null,
       responseContentType: diagnostics?.responseContentType?.replace(/[\r\n\t]/g, ' ').slice(0, 160) ?? null,
       responseBytes: diagnostics?.responseBytes ?? null,
       soapFaultCode: this.sanitizeSefazText(diagnostics?.soapFaultCode),
