@@ -1,0 +1,208 @@
+import { BadRequestException } from '@nestjs/common';
+import { PrismaService } from '../../../prisma/prisma.service';
+import { CryptoService } from '../../shared/crypto.service';
+import { LocalStorageService } from '../../storage/storage.service';
+import { ApuracaoCBSClient } from '../../../integrations/apuracao-cbs/apuracao-cbs.types';
+import { ApuracaoAssistidaService } from '../apuracao-assistida.service';
+
+describe('ApuracaoAssistidaService', () => {
+  const originalMasterKey = process.env.CERT_MASTER_KEY;
+  let service: ApuracaoAssistidaService;
+  let prisma: {
+    cliente: { findUnique: jest.Mock };
+    apuracaoCBSConfiguracao: { findUnique: jest.Mock; upsert: jest.Mock };
+    apuracaoCBSLote: { findUnique: jest.Mock; update: jest.Mock };
+    apuracaoCBSSolicitacao: { findMany: jest.Mock; findUnique: jest.Mock; update: jest.Mock; updateMany: jest.Mock };
+    apuracaoCBSQuota: { findUnique: jest.Mock; create: jest.Mock; updateMany: jest.Mock };
+  };
+  let storage: { putObject: jest.Mock };
+  let cbsClient: { limparToken: jest.Mock };
+
+  beforeEach(() => {
+    process.env.CERT_MASTER_KEY = 'test-master-key-para-apuracao-cbs';
+    prisma = {
+      cliente: { findUnique: jest.fn() },
+      apuracaoCBSConfiguracao: { findUnique: jest.fn(), upsert: jest.fn() },
+      apuracaoCBSLote: { findUnique: jest.fn(), update: jest.fn() },
+      apuracaoCBSSolicitacao: { findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+      apuracaoCBSQuota: { findUnique: jest.fn(), create: jest.fn(), updateMany: jest.fn() }
+    };
+    storage = { putObject: jest.fn() };
+    cbsClient = { limparToken: jest.fn() };
+    service = new ApuracaoAssistidaService(
+      prisma as unknown as PrismaService,
+      new CryptoService(),
+      storage as unknown as LocalStorageService,
+      cbsClient as unknown as ApuracaoCBSClient
+    );
+  });
+
+  afterAll(() => {
+    if (originalMasterKey === undefined) delete process.env.CERT_MASTER_KEY;
+    else process.env.CERT_MASTER_KEY = originalMasterKey;
+  });
+
+  it('cifra Client ID e Secret, preserva raiz alfanumerica e nao devolve segredos', async () => {
+    const cliente = { id: 'cliente-1', razaoSocial: 'Empresa Teste', cnpj: 'AB.CD.EF12/0001-90' };
+    prisma.cliente.findUnique.mockResolvedValue(cliente);
+    prisma.apuracaoCBSConfiguracao.findUnique.mockResolvedValue(null);
+    prisma.apuracaoCBSConfiguracao.upsert.mockImplementation(async (args) => ({
+      id: 'config-1',
+      clienteId: args.where.clienteId,
+      cnpjBase: args.create.cnpjBase,
+      ambiente: args.create.ambiente,
+      ativo: args.create.ativo,
+      clientIdCriptografado: args.create.clientIdCriptografado,
+      clientSecretCriptografado: args.create.clientSecretCriptografado,
+      updatedAt: new Date('2026-12-18T12:00:00.000Z'),
+      cliente
+    }));
+
+    const result = await service.saveConfiguracao('cliente-1', {
+      clientId: 'client-id-secreto',
+      clientSecret: 'client-secret-secreto',
+      ambiente: 'producao_restrita',
+      ativo: true
+    });
+
+    const savedArgs = prisma.apuracaoCBSConfiguracao.upsert.mock.calls[0][0];
+    expect(savedArgs.create.cnpjBase).toBe('ABCDEF12');
+    expect(savedArgs.create.clientIdCriptografado).not.toBe('client-id-secreto');
+    expect(savedArgs.create.clientSecretCriptografado).not.toBe('client-secret-secreto');
+    expect(new CryptoService().decrypt(savedArgs.create.clientIdCriptografado).toString()).toBe('client-id-secreto');
+    expect(new CryptoService().decrypt(savedArgs.create.clientSecretCriptografado).toString()).toBe('client-secret-secreto');
+    expect(result).toMatchObject({ clienteId: 'cliente-1', cnpjBase: 'ABCDEF12', credenciaisConfiguradas: true });
+    expect(result).not.toHaveProperty('clientId');
+    expect(result).not.toHaveProperty('clientSecret');
+    expect(cbsClient.limparToken).toHaveBeenCalledWith('config-1');
+  });
+
+  it('exige as duas credenciais na primeira configuracao', async () => {
+    prisma.cliente.findUnique.mockResolvedValue({ id: 'cliente-1', razaoSocial: 'Empresa Teste', cnpj: '12345678000190' });
+    prisma.apuracaoCBSConfiguracao.findUnique.mockResolvedValue(null);
+
+    await expect(service.saveConfiguracao('cliente-1', { ambiente: 'producao_restrita' })).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.apuracaoCBSConfiguracao.upsert).not.toHaveBeenCalled();
+  });
+
+  it('filtra solicitacoes e contadores do lote pelo escopo da empresa', async () => {
+    const solicitacao = (id: string, clienteId: string) => ({
+      id,
+      tipo: 'debitos',
+      status: 'processando',
+      tempoEstimadoSegundos: null,
+      codigoErro: null,
+      mensagemErro: null,
+      resumo: null,
+      solicitadoEm: new Date('2026-12-18T12:00:00.000Z'),
+      enviadoEm: null,
+      concluidoEm: null,
+      configuracao: {
+        clienteId,
+        cnpjBase: clienteId === 'cliente-1' ? '12345678' : '87654321',
+        cliente: { id: clienteId, razaoSocial: clienteId, cnpj: '12345678000190' }
+      }
+    });
+    prisma.apuracaoCBSLote.findUnique.mockResolvedValue({
+      id: 'lote-1',
+      status: 'processando',
+      totalEmpresas: 2,
+      createdAt: new Date('2026-12-18T12:00:00.000Z'),
+      solicitacoes: [solicitacao('sol-1', 'cliente-1'), solicitacao('sol-2', 'cliente-2')]
+    });
+
+    const result = await service.getLote('lote-1', 'cliente-1');
+
+    expect(result.totalEmpresas).toBe(1);
+    expect(result.totalSolicitacoes).toBe(1);
+    expect(result.solicitacoes).toHaveLength(1);
+    expect(result.solicitacoes[0].clienteId).toBe('cliente-1');
+  });
+
+  it('envia uma consulta, baixa o arquivo e persiste o resumo por competencia', async () => {
+    const config = {
+      id: 'config-1',
+      clienteId: 'cliente-1',
+      cnpjBase: '12345678',
+      clientIdCriptografado: new CryptoService().encrypt('client-id'),
+      clientSecretCriptografado: new CryptoService().encrypt('client-secret'),
+      ambiente: 'producao_restrita',
+      ativo: true
+    };
+    const client = {
+      obterToken: jest.fn().mockResolvedValue('token-cbs'),
+      iniciarSolicitacao: jest.fn().mockResolvedValue({ tiqueteSolicitacao: 'ticket-1', tempoEstimadoSegundos: 30 }),
+      consultarSituacao: jest.fn().mockResolvedValue({ situacao: 'CONCLUIDA' }),
+      obterUrlDownload: jest.fn().mockResolvedValue({ urlAssinada: 'https://bucket.s3.amazonaws.com/file', urlAssinadaExpiraEm: null }),
+      baixarArquivo: jest.fn().mockResolvedValue(Buffer.from(JSON.stringify({
+        tiqueteSolicitacao: 'ticket-1',
+        ni: '12345678',
+        geradoEm: '2026-12-18T12:00:00.000Z',
+        apuracao: [{ pa: '12/2026', debitos: [{ cbs: { apurado: 12.5, saldoDevedor: 10.25 } }] }]
+      })))
+    };
+    const candidate = { id: 'sol-1', status: 'aguardando', solicitadoEm: new Date('2026-12-18T12:00:00.000Z') };
+    let currentStatus = 'aguardando';
+    let currentTicket: string | null = null;
+    let currentLeaseId: string | null = null;
+    let savedRequestData: Record<string, unknown> = {};
+    prisma.apuracaoCBSSolicitacao.findMany.mockImplementation((args) => {
+      if (args.where?.loteId) return Promise.resolve([{ status: currentStatus }]);
+      return Promise.resolve(currentStatus === 'concluida' ? [] : [{ ...candidate, status: currentStatus }]);
+    });
+    prisma.apuracaoCBSSolicitacao.findUnique.mockImplementation((args) => {
+      if (args.select) return Promise.resolve({ loteId: 'lote-1' });
+      return Promise.resolve({
+        ...candidate,
+        loteId: 'lote-1',
+        configuracaoId: 'config-1',
+        tipo: 'debitos',
+        status: currentStatus,
+        leaseId: currentLeaseId,
+        tiqueteSolicitacao: currentTicket,
+        tentativasConsulta: 0,
+        proximaConsultaEm: new Date('2026-12-18T12:00:00.000Z'),
+        enviadoEm: currentStatus === 'processando' ? new Date() : null,
+        configuracao: config
+      });
+    });
+    prisma.apuracaoCBSSolicitacao.updateMany.mockImplementation((args) => {
+      if (args.data.leaseId && args.data.leaseId !== null) currentLeaseId = args.data.leaseId;
+      if (args.data.leaseId === null) currentLeaseId = null;
+      return Promise.resolve({ count: 1 });
+    });
+    prisma.apuracaoCBSSolicitacao.update.mockImplementation((args) => {
+      savedRequestData = args.data;
+      if (args.data.status) currentStatus = args.data.status;
+      if (args.data.tiqueteSolicitacao) currentTicket = args.data.tiqueteSolicitacao;
+      return Promise.resolve({});
+    });
+    prisma.apuracaoCBSQuota.findUnique.mockResolvedValue(null);
+    prisma.apuracaoCBSQuota.create.mockResolvedValue({});
+    storage.putObject.mockResolvedValue('storage-key');
+    service = new ApuracaoAssistidaService(
+      prisma as unknown as PrismaService,
+      new CryptoService(),
+      storage as unknown as LocalStorageService,
+      client as unknown as ApuracaoCBSClient
+    );
+
+    await service.processPending();
+    expect(client.iniciarSolicitacao).toHaveBeenCalledWith({ ambiente: 'producao_restrita', tipo: 'debitos', cnpjBase: '12345678', token: 'token-cbs' });
+    expect(prisma.apuracaoCBSQuota.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ credentialFingerprint: expect.stringMatching(/^[0-9a-f]{64}$/), tipo: 'debitos', chamadas: 1 })
+    });
+    expect(currentStatus).toBe('processando');
+
+    await service.processPending();
+
+    expect(client.consultarSituacao).toHaveBeenCalledWith({ ambiente: 'producao_restrita', tiqueteSolicitacao: 'ticket-1', token: 'token-cbs' });
+    expect(storage.putObject).toHaveBeenCalledWith(expect.stringMatching(/12345678\/sol-1\.json$/), expect.any(Buffer));
+    expect(currentStatus).toBe('concluida');
+    expect(savedRequestData.resumo).toMatchObject({
+      quantidadePeriodos: 1,
+      quantidadeRegistros: 1,
+      periodos: [{ pa: '12/2026', totalApurado: 12.5, saldoDevedor: 10.25 }]
+    });
+  });
+});

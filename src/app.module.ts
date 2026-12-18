@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { JobsModule } from './jobs/jobs.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
+import { ApuracaoAssistidaModule } from './modules/apuracao-assistida/apuracao-assistida.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { CertificatesModule } from './modules/certificates/certificates.module';
 import { CompareSpedModule } from './modules/compare-sped/compare-sped.module';
@@ -29,6 +30,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AuthModule,
     HealthModule,
     AlertsModule,
+    ApuracaoAssistidaModule,
     DocumentChecksModule,
     ClientsModule,
     CteModule,

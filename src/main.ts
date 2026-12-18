@@ -29,7 +29,7 @@ async function bootstrap(): Promise<void> {
   if (swaggerEnabled) {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('Documentos Fiscais Collector API')
-      .setDescription('API interna para sincronizacao, armazenamento e consulta de NFS-e Nacional e NF-e')
+      .setDescription('API interna para sincronizacao e consulta de documentos fiscais e apuracao assistida de CBS')
       .setVersion(packageJson.version)
       .build();
 

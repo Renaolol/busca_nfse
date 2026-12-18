@@ -1,0 +1,42 @@
+import { RealApuracaoCBSClient } from '../real-apuracao-cbs.client';
+
+describe('RealApuracaoCBSClient', () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it('usa OAuth client credentials e envia consulta assincrona com CNPJ base', async () => {
+    const fetchMock = jest.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token-cbs', expires_in: 3600 }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ tiqueteSolicitacao: 'ticket-1', tEASegundos: 15 }), { status: 200 }));
+    global.fetch = fetchMock as typeof fetch;
+    const client = new RealApuracaoCBSClient();
+
+    const token = await client.obterToken({ configuracaoId: 'config-1', clientId: 'id-teste', clientSecret: 'secret-teste' });
+    const result = await client.iniciarSolicitacao({ ambiente: 'producao_restrita', tipo: 'debitos', cnpjBase: '12345678', token });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.receitafederal.gov.br/token');
+    expect(String(fetchMock.mock.calls[0][1]?.body)).toContain('client_id=id-teste');
+    expect(String(fetchMock.mock.calls[0][1]?.body)).toContain('client_secret=secret-teste');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.receitafederal.gov.br/prr-apuracao-cbs/v2/debitos/12345678');
+    expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ Authorization: 'Bearer token-cbs' });
+    expect(fetchMock.mock.calls[1][1]?.body).toBe(JSON.stringify({ urlRetorno: '' }));
+    expect(result).toEqual({ tiqueteSolicitacao: 'ticket-1', tempoEstimadoSegundos: 15 });
+  });
+
+  it('baixa URL assinada sem encaminhar o token OAuth e bloqueia hosts fora de AWS', async () => {
+    const fetchMock = jest.fn().mockResolvedValue(new Response('{"apuracao":[]}', { status: 200 }));
+    global.fetch = fetchMock as typeof fetch;
+    const client = new RealApuracaoCBSClient();
+
+    const result = await client.baixarArquivo('https://bucket.s3.us-east-1.amazonaws.com/resultado?signature=private');
+
+    expect(result.toString('utf8')).toBe('{"apuracao":[]}');
+    expect(fetchMock.mock.calls[0][1]?.headers).toBeUndefined();
+    await expect(client.baixarArquivo('https://example.com/resultado')).rejects.toThrow('URL assinada de download');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

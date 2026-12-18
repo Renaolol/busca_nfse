@@ -60,6 +60,7 @@ Para rodar como servico Windows e acessar pela rede interna com hostname, consul
 - `docs/architecture.md`
 - `docs/sync-flow.md`
 - `docs/nfe-distribuicao.md`
+- `docs/apuracao-assistida.md`
 - `docs/release-publishing.md`
 - `docs/update-distribution.md`
 - `docs/troubleshooting.md`
@@ -105,6 +106,9 @@ Veja `.env.example`.
 - `REQUEST_BODY_LIMIT`: limite de payload para requests JSON/urlencoded (recomendado `10mb` para upload Base64 de certificado).
 - `STORAGE_ROOT_PATH`: raiz do storage local (padrao `storage`; em Docker usa `/app/storage`).
 - `NFSE_ADN_CLIENT_MODE`: `real` (recomendado/obrigatorio em producao) ou `mock` (somente desenvolvimento).
+- `APURACAO_CBS_CLIENT_MODE`: `real` para a API oficial CBS ou `mock` para desenvolvimento; em `NODE_ENV=production`, o adapter real e selecionado independentemente desta opcao.
+- `APURACAO_CBS_TIMEOUT_MS` e `APURACAO_CBS_WORKER_INTERVAL_MS`: timeout HTTP e intervalo do worker persistente das consultas CBS.
+- `APURACAO_IBS_ENABLED`: permanece `false` enquanto o acesso ao piloto do CGIBS nao estiver validado.
 - `NFSE_API_BASE_URL_PRODUCAO` e `NFSE_API_BASE_URL_RESTRITA`: hosts do ADN.
 - `NFSE_ADN_PATH_PREFIX`: prefixo da API (padrao `contribuintes`).
 - `NFSE_EMISSOR_PUBLICO_API_BASE_URL_PRODUCAO` e `NFSE_EMISSOR_PUBLICO_API_BASE_URL_RESTRITA`: hosts do Emissor Publico usados para recuperar NFS-e por chave.

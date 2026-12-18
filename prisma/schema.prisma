@@ -44,6 +44,34 @@ enum NfeAmbiente {
   homologacao
 }
 
+enum ApuracaoCBSAmbiente {
+  producao
+  producao_restrita
+}
+
+enum ApuracaoCBSApiTipo {
+  debitos
+  creditos
+  pagamentos
+  recolhimentos
+}
+
+enum ApuracaoCBSStatusLote {
+  processando
+  concluido
+  concluido_com_erro
+  erro
+}
+
+enum ApuracaoCBSStatusSolicitacao {
+  aguardando
+  processando
+  concluida
+  erro
+  expirada
+  limite_diario
+}
+
 enum NfeSyncStatus {
   ativo
   pausado
@@ -135,6 +163,7 @@ model Cliente {
   nfeAutomacaoConfiguracoes NfeAutomacaoConfiguracao[]
   nfeAutomacaoAuditorias    NfeAutomacaoAuditoria[]
   nfeXmlRecuperacoes        NfeXmlRecuperacao[]
+  apuracaoCBSConfiguracao   ApuracaoCBSConfiguracao?
 
   @@map("clientes")
 }
@@ -766,6 +795,7 @@ model Usuario {
   nfeScAutorizacoes          NfeScSyncControle[]         @relation("NfeScAutorizacaoConfirmadaPor")
   nfeAutomacaoAuditorias     NfeAutomacaoAuditoria[]
   simplesNacionalImportacoes SimplesNacionalImportacao[]
+  apuracaoCBSLotes           ApuracaoCBSLote[]
   atualizacoesSistema        SistemaAtualizacao[]
 
   @@index([clienteId, ativo], map: "usuarios_cliente_id_ativo_idx")
@@ -940,4 +970,82 @@ model SimplesNacionalEmpresa {
   linhaOrigem Int?    @map("linha_origem")
 
   @@map("simples_nacional_empresas")
+}
+
+model ApuracaoCBSConfiguracao {
+  id                        String              @id @default(uuid()) @db.Uuid
+  clienteId                 String              @unique @map("cliente_id") @db.Uuid
+  cnpjBase                  String              @map("cnpj_base") @db.VarChar(8)
+  clientIdCriptografado     String              @map("client_id_criptografado") @db.Text
+  clientSecretCriptografado String              @map("client_secret_criptografado") @db.Text
+  ambiente                  ApuracaoCBSAmbiente @default(producao_restrita)
+  ativo                     Boolean             @default(true)
+  createdAt                 DateTime            @default(now()) @map("created_at")
+  updatedAt                 DateTime            @updatedAt @map("updated_at")
+
+  cliente      Cliente                     @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  solicitacoes ApuracaoCBSSolicitacao[]
+
+  @@map("apuracao_cbs_configuracoes")
+}
+
+model ApuracaoCBSLote {
+  id            String                @id @default(uuid()) @db.Uuid
+  status        ApuracaoCBSStatusLote @default(processando)
+  totalEmpresas Int                   @map("total_empresas")
+  usuarioId     String?               @map("usuario_id") @db.Uuid
+  createdAt     DateTime              @default(now()) @map("created_at")
+  updatedAt     DateTime              @updatedAt @map("updated_at")
+
+  usuario      Usuario?                  @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  solicitacoes ApuracaoCBSSolicitacao[]
+
+  @@index([createdAt], map: "apuracao_cbs_lotes_created_at_idx")
+  @@map("apuracao_cbs_lotes")
+}
+
+model ApuracaoCBSSolicitacao {
+  id                    String                       @id @default(uuid()) @db.Uuid
+  loteId                String                       @map("lote_id") @db.Uuid
+  configuracaoId        String                       @map("configuracao_id") @db.Uuid
+  tipo                  ApuracaoCBSApiTipo
+  status                ApuracaoCBSStatusSolicitacao @default(aguardando)
+  tiqueteSolicitacao    String?                      @map("tiquete_solicitacao") @db.VarChar(160)
+  tempoEstimadoSegundos Int?                         @map("tempo_estimado_segundos")
+  codigoErro            String?                      @map("codigo_erro") @db.VarChar(100)
+  mensagemErro          String?                      @map("mensagem_erro") @db.Text
+  arquivoStorageKey     String?                      @map("arquivo_storage_key") @db.Text
+  resumo                Json?
+  solicitadoEm          DateTime                     @default(now()) @map("solicitado_em")
+  enviadoEm             DateTime?                    @map("enviado_em")
+  proximaConsultaEm     DateTime?                    @map("proxima_consulta_em")
+  ultimaConsultaEm      DateTime?                    @map("ultima_consulta_em")
+  concluidoEm           DateTime?                    @map("concluido_em")
+  tentativasConsulta    Int                          @default(0) @map("tentativas_consulta")
+  leaseId               String?                      @map("lease_id") @db.Uuid
+  leaseAte              DateTime?                    @map("lease_ate")
+  createdAt             DateTime                     @default(now()) @map("created_at")
+  updatedAt             DateTime                     @updatedAt @map("updated_at")
+
+  lote         ApuracaoCBSLote         @relation(fields: [loteId], references: [id], onDelete: Cascade)
+  configuracao ApuracaoCBSConfiguracao @relation(fields: [configuracaoId], references: [id], onDelete: Cascade)
+
+  @@unique([loteId, configuracaoId, tipo], map: "apuracao_cbs_solicitacoes_lote_config_tipo_key")
+  @@index([status, proximaConsultaEm], map: "apuracao_cbs_solicitacoes_status_proxima_idx")
+  @@index([configuracaoId, solicitadoEm], map: "apuracao_cbs_solicitacoes_config_solicitado_idx")
+  @@index([tiqueteSolicitacao], map: "apuracao_cbs_solicitacoes_tiquete_idx")
+  @@map("apuracao_cbs_solicitacoes")
+}
+
+model ApuracaoCBSQuota {
+  id                    String             @id @default(uuid()) @db.Uuid
+  credentialFingerprint String             @map("credential_fingerprint") @db.VarChar(64)
+  tipo                  ApuracaoCBSApiTipo
+  dia                   String             @db.VarChar(10)
+  chamadas              Int                @default(0)
+  createdAt             DateTime           @default(now()) @map("created_at")
+  updatedAt             DateTime           @updatedAt @map("updated_at")
+
+  @@unique([credentialFingerprint, tipo, dia], map: "apuracao_cbs_cotas_credencial_tipo_dia_key")
+  @@map("apuracao_cbs_cotas")
 }

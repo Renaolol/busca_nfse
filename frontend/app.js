@@ -134,6 +134,7 @@ let dashboardAutoRefreshTimer = null;
 let dashboardAutoRefreshRunning = false;
 let lastRenderedRouteKey = null;
 let nfeScCooldownRefreshTimer = null;
+let apuracaoCBSRefreshTimer = null;
 let authRefreshPromise = null;
 let authInactivityTimer = null;
 let lastAuthInteractionAt = 0;
@@ -262,6 +263,7 @@ const navItems = [
   { key: 'clientes', label: 'Clientes', icon: 'users', route: '/clientes' },
   { key: 'certificados', label: 'Certificados', icon: 'shield', route: '/certificados' },
   { key: 'buscas', label: 'Buscas', icon: 'search', route: '/buscas' },
+  { key: 'apuracao-assistida', label: 'Apuracao assistida', icon: 'compare', route: '/apuracao-assistida' },
   { key: 'armazenados', label: 'Armazenados', icon: 'file', route: '/xmls' },
   { key: 'auditoria-lacunas', label: 'Auditoria NFS-e', icon: 'alert', route: '/auditoria-lacunas' },
   { key: 'compara-sped', label: 'Compara SPED', icon: 'compare', route: '/compara-sped' },
@@ -298,6 +300,10 @@ const pageMeta = {
   'auditoria-lacunas': {
     title: 'Auditoria de Lacunas',
     description: 'Liste por empresa as numeracoes visiveis em aberto e acione a auditoria das lacunas.'
+  },
+  'apuracao-assistida': {
+    title: 'Apuracao assistida',
+    description: 'Configure o acesso CBS e acompanhe consultas em lote das empresas.'
   },
   'buscas-nfe': {
     title: 'Buscas NF-e',
@@ -387,6 +393,17 @@ const state = {
     viewingReportId: null,
     reportsError: '',
     reportsLastLoadedAt: null
+  },
+  apuracaoAssistida: {
+    configuracoes: [],
+    lotes: [],
+    loteSelecionado: null,
+    carregando: false,
+    salvando: false,
+    iniciandoLote: false,
+    baixandoResultadoId: null,
+    clienteIdsSelecionados: new Set(),
+    erro: ''
   },
   runningExecution: null,
   executionMonitor: {
@@ -1221,6 +1238,10 @@ function onDocumentClick(event) {
     return;
   }
 
+  if (action === 'apuracao-cbs-company-select') {
+    return;
+  }
+
   if (action === 'xml-reader30-select') {
     return;
   }
@@ -1282,6 +1303,48 @@ function onDocumentClick(event) {
       if (route) {
         navigate(route);
       }
+      return;
+    }
+    case 'apuracao-cbs-refresh': {
+      void loadApuracaoAssistida();
+      return;
+    }
+    case 'apuracao-cbs-select-all': {
+      const inputs = document.querySelectorAll('#apuracaoCBSBatchForm input[name="clienteIds"]');
+      const allIds = Array.from(inputs).map((input) => String(input.value || '')).filter(Boolean);
+      const targetIds = allIds.slice(0, 500);
+      const targetAlreadySelected = state.apuracaoAssistida.clienteIdsSelecionados.size === targetIds.length && targetIds.every((id) => state.apuracaoAssistida.clienteIdsSelecionados.has(id));
+      const shouldSelect = !targetAlreadySelected;
+      const selectedIds = shouldSelect ? targetIds : [];
+      state.apuracaoAssistida.clienteIdsSelecionados = new Set(selectedIds);
+      if (shouldSelect && allIds.length > 500) pushToast('O limite e de 500 empresas por lote; as primeiras 500 foram selecionadas.', 'info');
+      render();
+      return;
+    }
+    case 'apuracao-cbs-edit-config': {
+      const clienteId = actionNode.getAttribute('data-cliente-id') || '';
+      const configuracao = state.apuracaoAssistida.configuracoes.find((item) => item.clienteId === clienteId);
+      const form = document.getElementById('apuracaoCBSConfigForm');
+      if (!(form instanceof HTMLFormElement) || !configuracao) {
+        return;
+      }
+      form.elements.namedItem('clienteId').value = configuracao.clienteId;
+      form.elements.namedItem('ambiente').value = configuracao.ambiente;
+      form.elements.namedItem('ativo').checked = configuracao.ativo;
+      form.elements.namedItem('clientId').value = '';
+      form.elements.namedItem('clientSecret').value = '';
+      form.dataset.dirty = 'true';
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    case 'apuracao-cbs-open-lote': {
+      const loteId = actionNode.getAttribute('data-lote-id') || '';
+      if (loteId) void openApuracaoCBSLote(loteId);
+      return;
+    }
+    case 'apuracao-cbs-download-result': {
+      const solicitacaoId = actionNode.getAttribute('data-solicitacao-id') || '';
+      if (solicitacaoId) void downloadApuracaoCBSResultado(solicitacaoId);
       return;
     }
     case 'compare-sped-download': {
@@ -2873,6 +2936,16 @@ function onDocumentSubmit(event) {
       void submitNfceScConfigureForm(target);
       return;
     }
+    case 'apuracaoCBSConfigForm': {
+      event.preventDefault();
+      void submitApuracaoCBSConfigForm(target);
+      return;
+    }
+    case 'apuracaoCBSBatchForm': {
+      event.preventDefault();
+      void submitApuracaoCBSBatchForm(target);
+      return;
+    }
     case 'nfeScConfigureForm': {
       event.preventDefault();
       void submitNfeScConfigureForm(target);
@@ -3064,6 +3137,17 @@ function onDocumentChange(event) {
       }
     }
     return;
+  }
+
+  if (target instanceof HTMLInputElement && target.getAttribute('data-action') === 'apuracao-cbs-company-select') {
+    const clienteId = String(target.value || '').trim();
+    if (clienteId && target.checked) state.apuracaoAssistida.clienteIdsSelecionados.add(clienteId);
+    else if (clienteId) state.apuracaoAssistida.clienteIdsSelecionados.delete(clienteId);
+    return;
+  }
+
+  if (target.form?.id === 'apuracaoCBSConfigForm') {
+    target.form.dataset.dirty = 'true';
   }
 
   if (target instanceof HTMLInputElement && target.name === 'arquivo' && target.closest('#certificatesModalForm')) {
@@ -3653,6 +3737,7 @@ function renderPreservingScroll(selectors = []) {
 
 function render() {
   syncNfeScCooldownRefresh();
+  syncApuracaoCBSRefresh();
   if (!state.auth.initialized || !state.auth.user) {
     appRoot.innerHTML = renderUnauthenticatedShell();
     modalRoot.innerHTML = '';
@@ -3664,6 +3749,17 @@ function render() {
   const routeKey = JSON.stringify(state.route);
   const isSameRouteAsLastRender = routeKey === lastRenderedRouteKey;
   const scrollState = isSameRouteAsLastRender ? captureScrollState() : null;
+  const configFormBeforeRender = document.getElementById('apuracaoCBSConfigForm');
+  const preservedApuracaoConfig =
+    state.route.name === 'apuracao-assistida' && configFormBeforeRender instanceof HTMLFormElement && configFormBeforeRender.dataset.dirty === 'true'
+      ? {
+          clienteId: String(configFormBeforeRender.querySelector('[name="clienteId"]')?.value || ''),
+          ambiente: String(configFormBeforeRender.querySelector('[name="ambiente"]')?.value || 'producao_restrita'),
+          ativo: Boolean(configFormBeforeRender.querySelector('[name="ativo"]')?.checked),
+          clientId: String(configFormBeforeRender.querySelector('[name="clientId"]')?.value || ''),
+          clientSecret: String(configFormBeforeRender.querySelector('[name="clientSecret"]')?.value || '')
+        }
+      : null;
   lastRenderedRouteKey = routeKey;
 
   const page = renderCurrentPage();
@@ -3682,6 +3778,17 @@ function render() {
   `;
   if (state.route.name === 'buscas-nfce') updateNfceScConfigOptions();
   if (state.route.name === 'buscas-nfe') updateNfeScConfigOptions();
+  if (preservedApuracaoConfig) {
+    const configFormAfterRender = document.getElementById('apuracaoCBSConfigForm');
+    if (configFormAfterRender instanceof HTMLFormElement) {
+      configFormAfterRender.querySelector('[name="clienteId"]').value = preservedApuracaoConfig.clienteId;
+      configFormAfterRender.querySelector('[name="ambiente"]').value = preservedApuracaoConfig.ambiente;
+      configFormAfterRender.querySelector('[name="ativo"]').checked = preservedApuracaoConfig.ativo;
+      configFormAfterRender.querySelector('[name="clientId"]').value = preservedApuracaoConfig.clientId;
+      configFormAfterRender.querySelector('[name="clientSecret"]').value = preservedApuracaoConfig.clientSecret;
+      configFormAfterRender.dataset.dirty = 'true';
+    }
+  }
 
   const modalHtml = renderModal();
   if (state.modal?.kind === 'xml-reader30-nfe-fullscreen') {
@@ -3725,8 +3832,169 @@ function syncNfeScCooldownRefresh() {
   }, Math.max(0, nextCooldownEnd - now + 50));
 }
 
+function syncApuracaoCBSRefresh() {
+  if (!state.auth.user || state.route.name !== 'apuracao-assistida') {
+    if (apuracaoCBSRefreshTimer) {
+      window.clearTimeout(apuracaoCBSRefreshTimer);
+      apuracaoCBSRefreshTimer = null;
+    }
+    return;
+  }
+
+  const hasPendingRequests = (state.apuracaoAssistida.lotes || []).some((lote) => lote.status === 'processando');
+  if (!hasPendingRequests || apuracaoCBSRefreshTimer) {
+    return;
+  }
+
+  apuracaoCBSRefreshTimer = window.setTimeout(() => {
+    apuracaoCBSRefreshTimer = null;
+    const configForm = document.getElementById('apuracaoCBSConfigForm');
+    if (configForm instanceof HTMLFormElement && (configForm.dataset.dirty === 'true' || configForm.contains(document.activeElement))) {
+      syncApuracaoCBSRefresh();
+      return;
+    }
+    void loadApuracaoAssistida({ silent: true });
+  }, 15000);
+}
+
+async function loadApuracaoAssistida(options = {}) {
+  const feature = state.apuracaoAssistida;
+  if (feature.carregando) {
+    return;
+  }
+  feature.carregando = true;
+  feature.erro = '';
+  if (!options.silent) render();
+
+  try {
+    const [configuracoes, lotesPayload] = await Promise.all([
+      apiRequest('/apuracao-assistida/configuracoes', { cache: false }),
+      apiRequest('/apuracao-assistida/lotes?limit=30', { cache: false })
+    ]);
+    feature.configuracoes = Array.isArray(configuracoes) ? configuracoes : [];
+    const validClienteIds = new Set(feature.configuracoes.filter((item) => item.ativo).map((item) => item.clienteId));
+    feature.clienteIdsSelecionados = new Set([...feature.clienteIdsSelecionados].filter((id) => validClienteIds.has(id)));
+    feature.lotes = Array.isArray(lotesPayload?.items) ? lotesPayload.items : [];
+    const loteId = feature.loteSelecionado?.id;
+    feature.loteSelecionado = feature.lotes.find((lote) => lote.id === loteId) || feature.lotes[0] || null;
+  } catch (error) {
+    feature.erro = toErrorMessage(error);
+    if (!options.silent) pushToast(`Falha ao carregar apuracoes CBS: ${feature.erro}`, 'error');
+  } finally {
+    feature.carregando = false;
+    if (state.route.name === 'apuracao-assistida') render();
+  }
+}
+
+async function submitApuracaoCBSConfigForm(form) {
+  const data = new FormData(form);
+  const clienteId = String(data.get('clienteId') || '').trim();
+  if (!clienteId) {
+    pushToast('Selecione a empresa para configurar a CBS.', 'error');
+    return;
+  }
+
+  state.apuracaoAssistida.salvando = true;
+  render();
+  try {
+    await apiRequest(`/apuracao-assistida/configuracoes/${encodeURIComponent(clienteId)}`, {
+      method: 'PUT',
+      body: {
+        ambiente: String(data.get('ambiente') || 'producao_restrita'),
+        ativo: data.get('ativo') === 'on',
+        clientId: String(data.get('clientId') || '').trim() || undefined,
+        clientSecret: String(data.get('clientSecret') || '') || undefined
+      }
+    });
+    const currentForm = document.getElementById('apuracaoCBSConfigForm');
+    if (currentForm instanceof HTMLFormElement) {
+      currentForm.querySelector('[name="clientId"]').value = '';
+      currentForm.querySelector('[name="clientSecret"]').value = '';
+      currentForm.dataset.dirty = 'false';
+    }
+    pushToast('Configuracao CBS salva com as credenciais protegidas.', 'success');
+    await loadApuracaoAssistida({ silent: true });
+  } catch (error) {
+    pushToast(`Falha ao salvar configuracao CBS: ${toErrorMessage(error)}`, 'error');
+  } finally {
+    state.apuracaoAssistida.salvando = false;
+    render();
+  }
+}
+
+async function submitApuracaoCBSBatchForm(form) {
+  const clienteIds = Array.from(form.querySelectorAll('input[name="clienteIds"]:checked'))
+    .map((input) => String(input.value || '').trim())
+    .filter(Boolean);
+  if (!clienteIds.length) {
+    pushToast('Selecione pelo menos uma empresa para iniciar o lote.', 'error');
+    return;
+  }
+  if (clienteIds.length > 500) {
+    pushToast('Cada lote pode incluir no maximo 500 empresas.', 'error');
+    return;
+  }
+
+  state.apuracaoAssistida.iniciandoLote = true;
+  render();
+  try {
+    const lote = await apiRequest('/apuracao-assistida/lotes', {
+      method: 'POST',
+      body: { clienteIds }
+    });
+    state.apuracaoAssistida.clienteIdsSelecionados.clear();
+    state.apuracaoAssistida.loteSelecionado = lote;
+    pushToast(`Lote iniciado para ${lote.totalEmpresas} empresa(s), com ${lote.totalSolicitacoes} consultas CBS.`, 'success');
+    await loadApuracaoAssistida({ silent: true });
+  } catch (error) {
+    pushToast(`Falha ao iniciar lote CBS: ${toErrorMessage(error)}`, 'error');
+  } finally {
+    state.apuracaoAssistida.iniciandoLote = false;
+    render();
+  }
+}
+
+async function openApuracaoCBSLote(loteId) {
+  try {
+    const lote = await apiRequest(`/apuracao-assistida/lotes/${encodeURIComponent(loteId)}`, { cache: false });
+    state.apuracaoAssistida.loteSelecionado = lote;
+    state.apuracaoAssistida.lotes = [lote, ...state.apuracaoAssistida.lotes.filter((item) => item.id !== lote.id)];
+    render();
+  } catch (error) {
+    pushToast(`Falha ao abrir lote CBS: ${toErrorMessage(error)}`, 'error');
+  }
+}
+
+async function downloadApuracaoCBSResultado(solicitacaoId) {
+  state.apuracaoAssistida.baixandoResultadoId = solicitacaoId;
+  render();
+  try {
+    const resultado = await apiRequest(`/apuracao-assistida/solicitacoes/${encodeURIComponent(solicitacaoId)}/resultado`, { cache: false });
+    const blob = new Blob([JSON.stringify(resultado, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `apuracao-cbs-${solicitacaoId}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    pushToast(`Falha ao baixar resultado CBS: ${toErrorMessage(error)}`, 'error');
+  } finally {
+    state.apuracaoAssistida.baixandoResultadoId = null;
+    render();
+  }
+}
+
 async function handleRouteAccess() {
   if (!state.auth.user) {
+    return;
+  }
+
+  if (state.route.name === 'apuracao-assistida') {
+    await loadApuracaoAssistida();
+    syncDashboardAutoRefresh();
     return;
   }
 
@@ -3970,6 +4238,8 @@ function renderCurrentPage() {
       return renderXmlsPage();
     case 'auditoria-lacunas':
       return renderNfseGapAuditPage();
+    case 'apuracao-assistida':
+      return renderApuracaoAssistidaPage();
     case 'buscas-nfe':
       return renderNfeSyncPage();
     case 'buscas-nfce':
@@ -8207,6 +8477,197 @@ function renderNfseGapAuditPage() {
       </article>
     </section>
   `;
+}
+
+function renderApuracaoAssistidaPage() {
+  const feature = state.apuracaoAssistida;
+  const configuracoes = Array.isArray(feature.configuracoes) ? feature.configuracoes : [];
+  const ativas = configuracoes.filter((item) => item.ativo);
+  const empresasOptions = [...state.clients]
+    .sort((left, right) => String(left.razaoSocial || '').localeCompare(String(right.razaoSocial || ''), 'pt-BR'))
+    .map((client) => `<option value="${escapeHtml(client.id)}">${escapeHtml(client.razaoSocial)} — ${escapeHtml(formatCpfCnpj(client.cnpj))}</option>`)
+    .join('');
+  const configuracoesRows = configuracoes.map((item) => `
+    <tr>
+      <td><strong>${escapeHtml(item.razaoSocial || 'Empresa')}</strong></td>
+      <td>${escapeHtml(formatCpfCnpj(item.cnpj))}</td>
+      <td>${escapeHtml(item.cnpjBase || '-')}</td>
+      <td>${escapeHtml(mapApuracaoCSBAmbiente(item.ambiente))}</td>
+      <td>${statusBadge(item.ativo ? 'Ativa' : 'Pausada', item.ativo ? 'success' : 'neutral')}</td>
+      <td><button class="btn secondary" type="button" data-action="apuracao-cbs-edit-config" data-cliente-id="${escapeHtml(item.clienteId)}">Editar</button></td>
+    </tr>
+  `).join('');
+  const selecaoEmpresas = ativas.map((item) => `
+    <label style="display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:10px;">
+      <input type="checkbox" name="clienteIds" value="${escapeHtml(item.clienteId)}" data-action="apuracao-cbs-company-select"${feature.clienteIdsSelecionados.has(item.clienteId) ? ' checked' : ''} />
+      <span><strong>${escapeHtml(item.razaoSocial || 'Empresa')}</strong><small style="display:block; color:var(--text-secondary);">${escapeHtml(formatCpfCnpj(item.cnpj))} • ${escapeHtml(mapApuracaoCSBAmbiente(item.ambiente))}</small></span>
+    </label>
+  `).join('');
+  const lotes = Array.isArray(feature.lotes) ? feature.lotes : [];
+  const targetEmpresaIds = ativas.slice(0, 500).map((item) => item.clienteId);
+  const allCompaniesSelected = targetEmpresaIds.length > 0 && feature.clienteIdsSelecionados.size === targetEmpresaIds.length && targetEmpresaIds.every((id) => feature.clienteIdsSelecionados.has(id));
+  const lotesRows = lotes.map((lote) => `
+    <tr>
+      <td>${escapeHtml(formatDateTime(lote.criadoEm))}</td>
+      <td>${statusBadge(mapApuracaoCSBLoteStatus(lote.status), toneApuracaoCBSStatus(lote.status))}</td>
+      <td>${escapeHtml(String(lote.totalEmpresas || 0))}</td>
+      <td>${escapeHtml(`${lote.concluidas || 0}/${lote.totalSolicitacoes || 0}`)}</td>
+      <td>${escapeHtml(String(lote.erros || 0))}</td>
+      <td><button class="btn secondary" type="button" data-action="apuracao-cbs-open-lote" data-lote-id="${escapeHtml(lote.id)}">Acompanhar</button></td>
+    </tr>
+  `).join('');
+  const lote = feature.loteSelecionado;
+  const solicitacoesRows = (lote?.solicitacoes || []).map((item) => {
+    const periodos = Array.isArray(item.periodos) ? item.periodos : [];
+    const periodoResumo = periodos.length
+      ? periodos.map((periodo) => {
+          const totals = [
+            periodo.totalApurado != null ? `apurado ${formatCurrency(periodo.totalApurado)}` : '',
+            periodo.saldoDevedor != null ? `devedor ${formatCurrency(periodo.saldoDevedor)}` : '',
+            periodo.saldoCredor != null ? `credor ${formatCurrency(periodo.saldoCredor)}` : '',
+            periodo.totalPago != null ? `pago ${formatCurrency(periodo.totalPago)}` : ''
+          ].filter(Boolean).join(' • ');
+          return `<div><strong>${escapeHtml(periodo.pa || '-')}</strong>: ${escapeHtml(String(periodo.quantidadeRegistros || 0))} registro(s)${totals ? ` • ${escapeHtml(totals)}` : ''}</div>`;
+        }).join('')
+      : '-';
+    const resultadoButton = item.status === 'concluida'
+      ? `<button class="btn secondary" type="button" data-action="apuracao-cbs-download-result" data-solicitacao-id="${escapeHtml(item.id)}"${feature.baixandoResultadoId === item.id ? ' disabled' : ''}>${feature.baixandoResultadoId === item.id ? 'Baixando...' : 'JSON completo'}</button>`
+      : '-';
+    const estimatedSeconds = Number(item.tempoEstimadoSegundos);
+    const estimateLabel = Number.isFinite(estimatedSeconds) && estimatedSeconds > 0
+      ? `<small style="display:block; color:var(--text-secondary);">Estimativa: ${escapeHtml(estimatedSeconds < 60 ? `${estimatedSeconds} s` : `${Math.ceil(estimatedSeconds / 60)} min`)}</small>`
+      : '';
+    return `
+      <tr>
+        <td><strong>${escapeHtml(item.razaoSocial || 'Empresa')}</strong><small style="display:block; color:var(--text-secondary);">${escapeHtml(formatCpfCnpj(item.cnpj))}</small></td>
+        <td>${escapeHtml(mapApuracaoCBSTipo(item.tipo))}</td>
+        <td>${statusBadge(mapApuracaoCBSRequestStatus(item.status), toneApuracaoCBSStatus(item.status))}${item.codigoErro ? `<small style="display:block; color:var(--text-secondary);">${escapeHtml(item.codigoErro)}</small>` : ''}</td>
+        <td>${escapeHtml(formatDateTime(item.enviadoEm || item.solicitadoEm))}${estimateLabel}</td>
+        <td>${escapeHtml(periodos.length ? String(periodos.length) : '-')}</td>
+      <td>${periodos.length ? periodoResumo : escapeHtml(item.mensagemErro || '-')}</td>
+        <td>${resultadoButton}</td>
+      </tr>
+    `;
+  }).join('');
+  const errorBanner = feature.erro
+    ? `<div class="table-state error" style="margin-bottom:16px;">Nao foi possivel atualizar os dados da CBS: ${escapeHtml(feature.erro)}</div>`
+    : '';
+
+  return `
+    <section class="page-section">
+      ${renderPageHeader({
+        title: 'Apuracao assistida CBS',
+        description: 'Configure as credenciais da Receita Federal e acompanhe consultas de debitos, creditos, pagamentos e recolhimentos em lote.',
+        actions: [actionButton(feature.carregando ? 'Atualizando...' : 'Atualizar', 'apuracao-cbs-refresh', 'secondary', feature.carregando)]
+      })}
+      ${errorBanner}
+      <article class="card">
+        <h3 class="card-title">Credenciais por empresa</h3>
+        <p class="card-subtitle">Client ID e Client Secret ficam criptografados no servidor. Em producao, use credenciais da Receita Integra para o ambiente escolhido.</p>
+        <form id="apuracaoCBSConfigForm" style="margin-top:16px;">
+          <div class="form-grid three">
+            <label class="field">Empresa
+              <select name="clienteId" required>${empresasOptions || '<option value="">Nenhum cliente carregado</option>'}</select>
+            </label>
+            <label class="field">Ambiente CBS
+              <select name="ambiente" required>
+                <option value="producao_restrita">Producao restrita</option>
+                <option value="producao">Producao</option>
+              </select>
+            </label>
+            <label class="field">Client ID <span style="color:var(--text-secondary);">(em branco mantem o atual)</span>
+              <input name="clientId" autocomplete="off" />
+            </label>
+            <label class="field">Client Secret <span style="color:var(--text-secondary);">(em branco mantem o atual)</span>
+              <input name="clientSecret" type="password" autocomplete="new-password" />
+            </label>
+            <label style="display:flex; align-items:center; gap:8px; padding-top:24px;"><input name="ativo" type="checkbox" checked /> Habilitar consultas em lote</label>
+          </div>
+          <div class="table-actions" style="margin-top:16px;">
+            <button class="btn primary" type="submit"${feature.salvando || !state.clients.length ? ' disabled' : ''}>${feature.salvando ? 'Salvando...' : 'Salvar configuracao'}</button>
+          </div>
+        </form>
+      </article>
+
+      <article class="card">
+        <h3 class="card-title">Empresas configuradas</h3>
+        <p class="card-subtitle">${configuracoes.length} empresa(s) com acesso cadastrado; ${ativas.length} habilitada(s) para consulta.</p>
+        <div class="table-wrapper" style="margin-top:14px;">
+          <table class="data-table">
+            <thead><tr><th>Empresa</th><th>CNPJ</th><th>Raiz</th><th>Ambiente</th><th>Status</th><th>Acoes</th></tr></thead>
+            <tbody>${configuracoesRows || `<tr><td colspan="6" class="table-state">Nenhuma empresa configurada para CBS.</td></tr>`}</tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
+          <div><h3 class="card-title">Novo lote de consultas</h3><p class="card-subtitle">Cada empresa selecionada gera quatro solicitacoes assincronas. O sistema respeita o limite de quatro chamadas diarias por API e credencial; cada lote aceita ate 500 empresas.</p></div>
+          <button class="btn secondary" type="button" data-action="apuracao-cbs-select-all"${ativas.length ? '' : ' disabled'}>${allCompaniesSelected ? 'Desmarcar todas' : 'Selecionar todas'}</button>
+        </div>
+        ${ativas.length ? `
+          <form id="apuracaoCBSBatchForm" style="margin-top:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px;">${selecaoEmpresas}</div>
+            <div class="table-actions" style="margin-top:16px;"><button class="btn primary" type="submit"${feature.iniciandoLote ? ' disabled' : ''}>${feature.iniciandoLote ? 'Iniciando lote...' : 'Iniciar consultas CBS selecionadas'}</button></div>
+          </form>
+        ` : '<div class="table-state" style="margin-top:12px;">Cadastre e habilite ao menos uma empresa para iniciar um lote.</div>'}
+      </article>
+
+      <article class="card">
+        <h3 class="card-title">Historico de lotes</h3>
+        <div class="table-wrapper" style="margin-top:14px;">
+          <table class="data-table">
+            <thead><tr><th>Criado em</th><th>Status</th><th>Empresas</th><th>Concluidas</th><th>Erros</th><th>Acoes</th></tr></thead>
+            <tbody>${lotesRows || `<tr><td colspan="6" class="table-state">${feature.carregando ? 'Carregando lotes...' : 'Ainda nao ha lotes de consulta CBS.'}</td></tr>`}</tbody>
+          </table>
+        </div>
+      </article>
+
+      ${lote ? `
+        <article class="card">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
+            <div><h3 class="card-title">Lote ${escapeHtml(String(lote.id).slice(0, 8))}</h3><p class="card-subtitle">Iniciado em ${escapeHtml(formatDateTime(lote.criadoEm))}</p></div>
+            ${statusBadge(mapApuracaoCSBLoteStatus(lote.status), toneApuracaoCBSStatus(lote.status))}
+          </div>
+          <div class="stats-grid" style="margin-top:14px;">
+            ${statCard('users', 'Empresas', String(lote.totalEmpresas || 0), 'selecionadas para o lote', 'neutral')}
+            ${statCard('file', 'Consultas concluidas', String(lote.concluidas || 0), `de ${lote.totalSolicitacoes || 0} solicitacoes`, 'success')}
+            ${statCard('alert', 'Pendentes', String(lote.pendentes || 0), 'aguardando ou processando', 'warning')}
+            ${statCard('alert', 'Erros', String(lote.erros || 0), 'inclui limite diario ou expiracao', 'danger')}
+          </div>
+          <div class="table-wrapper" style="margin-top:14px;">
+            <table class="data-table">
+              <thead><tr><th>Empresa</th><th>Consulta</th><th>Status</th><th>Solicitada</th><th>Periodos</th><th>Resumo / mensagem</th><th>Resultado</th></tr></thead>
+              <tbody>${solicitacoesRows || `<tr><td colspan="7" class="table-state">O lote nao possui solicitacoes visiveis.</td></tr>`}</tbody>
+            </table>
+          </div>
+        </article>
+      ` : ''}
+    </section>
+  `;
+}
+
+function mapApuracaoCSBAmbiente(value) {
+  return value === 'producao' ? 'Producao' : 'Producao restrita';
+}
+
+function mapApuracaoCBSTipo(value) {
+  return ({ debitos: 'Debitos', creditos: 'Creditos', pagamentos: 'Pagamentos', recolhimentos: 'Recolhimentos (RAD)' })[value] || String(value || '-');
+}
+
+function mapApuracaoCBSRequestStatus(value) {
+  return ({ aguardando: 'Aguardando envio', processando: 'Processando', concluida: 'Concluida', erro: 'Erro', expirada: 'Expirada', limite_diario: 'Limite diario' })[value] || String(value || '-');
+}
+
+function mapApuracaoCSBLoteStatus(value) {
+  return ({ processando: 'Em andamento', concluido: 'Concluido', concluido_com_erro: 'Concluido com erros', erro: 'Erro' })[value] || String(value || '-');
+}
+
+function toneApuracaoCBSStatus(value) {
+  if (value === 'concluido' || value === 'concluida') return 'success';
+  if (value === 'processando' || value === 'aguardando' || value === 'concluido_com_erro') return 'warning';
+  if (value === 'erro' || value === 'expirada' || value === 'limite_diario') return 'danger';
+  return 'neutral';
 }
 
 function renderXmlSearchEmptyState() {
@@ -15328,6 +15789,11 @@ function onDocumentInput(event) {
     return;
   }
 
+  if (target.closest('#apuracaoCBSConfigForm')) {
+    target.form.dataset.dirty = 'true';
+    return;
+  }
+
   if (target.name === 'cnpj' && target.closest('#clientForm')) {
     const isCpf = target.closest('[data-client-document-field]')?.querySelector('[data-action="client-document-type-select"]')?.value === 'CPF';
     target.value = normalizeDigits(target.value).slice(0, isCpf ? 11 : 14);
@@ -17897,6 +18363,7 @@ function parseRoute(hash) {
     '/buscas': 'buscas',
     '/xmls': 'xmls',
     '/auditoria-lacunas': 'auditoria-lacunas',
+    '/apuracao-assistida': 'apuracao-assistida',
     '/buscas-nfe': 'buscas-nfe',
     '/buscas-nfce': 'buscas-nfce',
     '/nfce-sc': 'buscas-nfce',
@@ -24816,11 +25283,17 @@ async function refreshDashboardRouteData(options = {}) {
 }
 
 async function ensureRouteDataLoaded(options = {}) {
-  if (state.dataSource !== 'api') {
+  const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+
+  if (state.route.name === 'apuracao-assistida') {
+    onProgress?.('Carregando configuracoes e lotes da CBS');
+    await loadApuracaoAssistida({ silent: true });
     return;
   }
 
-  const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
+  if (state.dataSource !== 'api') {
+    return;
+  }
 
   if (state.route.name === 'auditoria-lacunas') {
     onProgress?.('Carregando auditoria de lacunas');
