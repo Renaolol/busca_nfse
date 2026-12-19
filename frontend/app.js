@@ -396,11 +396,14 @@ const state = {
   },
   apuracaoAssistida: {
     configuracoes: [],
+    credenciais: [],
     lotes: [],
     clienteIdConfigSelecionado: '',
+    credencialIdEditando: '',
     loteSelecionado: null,
     carregando: false,
     salvando: false,
+    salvandoCredencial: false,
     iniciandoLote: false,
     baixandoResultadoId: null,
     clienteIdsSelecionados: new Set(),
@@ -1329,15 +1332,30 @@ function onDocumentClick(event) {
       if (!(form instanceof HTMLFormElement) || !configuracao) {
         return;
       }
-      form.elements.namedItem('clienteId').value = configuracao.clienteId;
       state.apuracaoAssistida.clienteIdConfigSelecionado = configuracao.clienteId;
-      form.elements.namedItem('ambiente').value = configuracao.ambiente;
-      form.elements.namedItem('ativo').checked = configuracao.ativo;
-      form.elements.namedItem('clientId').value = '';
-      form.elements.namedItem('clientSecret').value = '';
+      selectApuracaoCBSCompanyConfig(form, configuracao.clienteId);
       form.dataset.dirty = 'true';
-      syncApuracaoCBSConfigCredentialRequirements(form);
       form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    case 'apuracao-cbs-edit-credential': {
+      const id = actionNode.getAttribute('data-credential-id') || '';
+      const credencial = state.apuracaoAssistida.credenciais.find((item) => item.id === id);
+      const form = document.getElementById('apuracaoCBSCredencialForm');
+      if (!(form instanceof HTMLFormElement) || !credencial) return;
+      state.apuracaoAssistida.credencialIdEditando = credencial.id;
+      form.dataset.dirty = 'false';
+      render();
+      document.getElementById('apuracaoCBSCredencialForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    case 'apuracao-cbs-new-credential': {
+      const form = document.getElementById('apuracaoCBSCredencialForm');
+      if (!(form instanceof HTMLFormElement)) return;
+      state.apuracaoAssistida.credencialIdEditando = '';
+      form.dataset.dirty = 'false';
+      render();
+      document.getElementById('apuracaoCBSCredencialForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     case 'apuracao-cbs-open-lote': {
@@ -2944,6 +2962,11 @@ function onDocumentSubmit(event) {
       void submitApuracaoCBSConfigForm(target);
       return;
     }
+    case 'apuracaoCBSCredencialForm': {
+      event.preventDefault();
+      void submitApuracaoCBSCredencialForm(target);
+      return;
+    }
     case 'apuracaoCBSBatchForm': {
       event.preventDefault();
       void submitApuracaoCBSBatchForm(target);
@@ -3153,8 +3176,18 @@ function onDocumentChange(event) {
     target.form.dataset.dirty = 'true';
     if (target.name === 'clienteId') {
       state.apuracaoAssistida.clienteIdConfigSelecionado = String(target.value || '');
+      selectApuracaoCBSCompanyConfig(target.form, state.apuracaoAssistida.clienteIdConfigSelecionado, true);
+    } else if (target.name === 'tipoCredencial') {
+      syncApuracaoCBSConfigCredentialRequirements(target.form);
+    } else if (target.name === 'credencialId') {
+      const profile = state.apuracaoAssistida.credenciais.find((item) => item.id === target.value);
+      if (profile) target.form.querySelector('[name="ambiente"]').value = profile.ambiente;
       syncApuracaoCBSConfigCredentialRequirements(target.form);
     }
+  }
+
+  if (target.form?.id === 'apuracaoCBSCredencialForm') {
+    target.form.dataset.dirty = 'true';
   }
 
   if (target instanceof HTMLInputElement && target.name === 'arquivo' && target.closest('#certificatesModalForm')) {
@@ -3763,8 +3796,22 @@ function render() {
           clienteId: String(configFormBeforeRender.querySelector('[name="clienteId"]')?.value || ''),
           ambiente: String(configFormBeforeRender.querySelector('[name="ambiente"]')?.value || 'producao_restrita'),
           ativo: Boolean(configFormBeforeRender.querySelector('[name="ativo"]')?.checked),
+          tipoCredencial: String(configFormBeforeRender.querySelector('[name="tipoCredencial"]')?.value || 'empresa'),
+          credencialId: String(configFormBeforeRender.querySelector('[name="credencialId"]')?.value || ''),
           clientId: String(configFormBeforeRender.querySelector('[name="clientId"]')?.value || ''),
           clientSecret: String(configFormBeforeRender.querySelector('[name="clientSecret"]')?.value || '')
+        }
+      : null;
+  const credentialFormBeforeRender = document.getElementById('apuracaoCBSCredencialForm');
+  const preservedApuracaoCredential =
+    state.route.name === 'apuracao-assistida' && credentialFormBeforeRender instanceof HTMLFormElement && credentialFormBeforeRender.dataset.dirty === 'true'
+      ? {
+          id: String(credentialFormBeforeRender.querySelector('[name="id"]')?.value || ''),
+          nome: String(credentialFormBeforeRender.querySelector('[name="nome"]')?.value || ''),
+          ambiente: String(credentialFormBeforeRender.querySelector('[name="ambiente"]')?.value || 'producao_restrita'),
+          ativo: Boolean(credentialFormBeforeRender.querySelector('[name="ativo"]')?.checked),
+          clientId: String(credentialFormBeforeRender.querySelector('[name="clientId"]')?.value || ''),
+          clientSecret: String(credentialFormBeforeRender.querySelector('[name="clientSecret"]')?.value || '')
         }
       : null;
   lastRenderedRouteKey = routeKey;
@@ -3791,10 +3838,26 @@ function render() {
       configFormAfterRender.querySelector('[name="clienteId"]').value = preservedApuracaoConfig.clienteId;
       configFormAfterRender.querySelector('[name="ambiente"]').value = preservedApuracaoConfig.ambiente;
       configFormAfterRender.querySelector('[name="ativo"]').checked = preservedApuracaoConfig.ativo;
+      configFormAfterRender.querySelector('[name="tipoCredencial"]').value = preservedApuracaoConfig.tipoCredencial;
+      if (configFormAfterRender.querySelector('[name="credencialId"]')) {
+        configFormAfterRender.querySelector('[name="credencialId"]').value = preservedApuracaoConfig.credencialId;
+      }
       configFormAfterRender.querySelector('[name="clientId"]').value = preservedApuracaoConfig.clientId;
       configFormAfterRender.querySelector('[name="clientSecret"]').value = preservedApuracaoConfig.clientSecret;
       configFormAfterRender.dataset.dirty = 'true';
       syncApuracaoCBSConfigCredentialRequirements(configFormAfterRender);
+    }
+  }
+  if (preservedApuracaoCredential) {
+    const credentialFormAfterRender = document.getElementById('apuracaoCBSCredencialForm');
+    if (credentialFormAfterRender instanceof HTMLFormElement) {
+      credentialFormAfterRender.querySelector('[name="id"]').value = preservedApuracaoCredential.id;
+      credentialFormAfterRender.querySelector('[name="nome"]').value = preservedApuracaoCredential.nome;
+      credentialFormAfterRender.querySelector('[name="ambiente"]').value = preservedApuracaoCredential.ambiente;
+      credentialFormAfterRender.querySelector('[name="ativo"]').checked = preservedApuracaoCredential.ativo;
+      credentialFormAfterRender.querySelector('[name="clientId"]').value = preservedApuracaoCredential.clientId;
+      credentialFormAfterRender.querySelector('[name="clientSecret"]').value = preservedApuracaoCredential.clientSecret;
+      credentialFormAfterRender.dataset.dirty = 'true';
     }
   }
 
@@ -3857,7 +3920,11 @@ function syncApuracaoCBSRefresh() {
   apuracaoCBSRefreshTimer = window.setTimeout(() => {
     apuracaoCBSRefreshTimer = null;
     const configForm = document.getElementById('apuracaoCBSConfigForm');
-    if (configForm instanceof HTMLFormElement && (configForm.dataset.dirty === 'true' || configForm.contains(document.activeElement))) {
+    const credentialForm = document.getElementById('apuracaoCBSCredencialForm');
+    if (
+      (configForm instanceof HTMLFormElement && (configForm.dataset.dirty === 'true' || configForm.contains(document.activeElement))) ||
+      (credentialForm instanceof HTMLFormElement && (credentialForm.dataset.dirty === 'true' || credentialForm.contains(document.activeElement)))
+    ) {
       syncApuracaoCBSRefresh();
       return;
     }
@@ -3875,12 +3942,17 @@ async function loadApuracaoAssistida(options = {}) {
   if (!options.silent) render();
 
   try {
-    const [configuracoes, lotesPayload] = await Promise.all([
+    const perfilRequest = state.auth.user?.role === 'cliente'
+      ? Promise.resolve([])
+      : apiRequest('/apuracao-assistida/credenciais', { cache: false });
+    const [configuracoes, credenciais, lotesPayload] = await Promise.all([
       apiRequest('/apuracao-assistida/configuracoes', { cache: false }),
+      perfilRequest,
       apiRequest('/apuracao-assistida/lotes?limit=30', { cache: false })
     ]);
     feature.configuracoes = Array.isArray(configuracoes) ? configuracoes : [];
-    const validClienteIds = new Set(feature.configuracoes.filter((item) => item.ativo).map((item) => item.clienteId));
+    feature.credenciais = Array.isArray(credenciais) ? credenciais : [];
+    const validClienteIds = new Set(feature.configuracoes.filter((item) => item.ativo && item.credenciaisConfiguradas && item.credencialAtiva).map((item) => item.clienteId));
     feature.clienteIdsSelecionados = new Set([...feature.clienteIdsSelecionados].filter((id) => validClienteIds.has(id)));
     feature.lotes = Array.isArray(lotesPayload?.items) ? lotesPayload.items : [];
     const loteId = feature.loteSelecionado?.id;
@@ -3897,11 +3969,15 @@ async function loadApuracaoAssistida(options = {}) {
 function syncApuracaoCBSConfigCredentialRequirements(form) {
   if (!(form instanceof HTMLFormElement)) return;
   const clienteId = String(form.querySelector('[name="clienteId"]')?.value || '').trim();
-  const configurada = state.apuracaoAssistida.configuracoes.some((item) => item.clienteId === clienteId);
-  const obrigatorias = !configurada;
+  const configuracao = state.apuracaoAssistida.configuracoes.find((item) => item.clienteId === clienteId);
+  const tipoCredencial = String(form.querySelector('[name="tipoCredencial"]')?.value || 'empresa');
+  const perfilSelecionado = tipoCredencial === 'compartilhada';
+  const credencialPropriaConfigurada = configuracao?.tipoCredencial === 'empresa';
+  const obrigatorias = !perfilSelecionado && !credencialPropriaConfigurada;
   const clientIdInput = form.querySelector('[name="clientId"]');
   const clientSecretInput = form.querySelector('[name="clientSecret"]');
-  const hint = obrigatorias ? 'obrigatorio no primeiro cadastro' : 'em branco mantem o atual';
+  const perfilInput = form.querySelector('[name="credencialId"]');
+  const hint = obrigatorias ? 'obrigatorios para credencial propria' : 'em branco mantem o atual';
 
   [clientIdInput, clientSecretInput].forEach((input) => {
     if (input) {
@@ -3909,15 +3985,48 @@ function syncApuracaoCBSConfigCredentialRequirements(form) {
       input.setAttribute('aria-required', String(obrigatorias));
     }
   });
+  if (perfilInput) {
+    perfilInput.required = perfilSelecionado;
+    perfilInput.setAttribute('aria-required', String(perfilSelecionado));
+  }
+  const perfilFields = form.querySelector('[data-apuracao-cbs-profile-fields]');
+  const ownFields = form.querySelector('[data-apuracao-cbs-own-credentials]');
+  if (perfilFields) {
+    perfilFields.hidden = !perfilSelecionado;
+    perfilFields.style.display = perfilSelecionado ? '' : 'none';
+  }
+  if (ownFields) {
+    ownFields.hidden = perfilSelecionado;
+    ownFields.style.display = perfilSelecionado ? 'none' : '';
+  }
   form.querySelectorAll('[data-apuracao-cbs-credential-hint]').forEach((node) => {
     node.textContent = `(${hint})`;
   });
   const helper = form.querySelector('[data-apuracao-cbs-credential-help]');
   if (helper) {
-    helper.textContent = obrigatorias
-      ? 'Para cadastrar uma empresa pela primeira vez, informe os dois valores da Receita Integra.'
-      : 'Ao editar, deixe os campos vazios para manter as credenciais atuais; informe os dois valores se quiser substitui-las.';
+    helper.textContent = perfilSelecionado
+      ? 'O perfil pode ser associado a varias empresas. Use-o somente para CNPJs cobertos pela autorizacao do titular.'
+      : obrigatorias
+        ? 'Para cadastrar uma credencial propria, informe os dois valores da Receita Integra.'
+        : 'Ao editar, deixe os campos vazios para manter a credencial propria; informe os dois valores para substitui-la.';
   }
+}
+
+function selectApuracaoCBSCompanyConfig(form, clienteId, preserveEnvironment = false) {
+  if (!(form instanceof HTMLFormElement)) return;
+  const configuracao = state.apuracaoAssistida.configuracoes.find((item) => item.clienteId === clienteId);
+  const ambiente = form.querySelector('[name="ambiente"]');
+  form.querySelector('[name="clienteId"]').value = clienteId;
+  form.querySelector('[name="tipoCredencial"]').value = state.auth.user?.role === 'cliente' ? 'empresa' : configuracao?.tipoCredencial || 'empresa';
+  const credencialInput = form.querySelector('[name="credencialId"]');
+  if (credencialInput) credencialInput.value = configuracao?.credencialId || '';
+  if (!preserveEnvironment || configuracao) {
+    ambiente.value = configuracao?.ambiente || 'producao_restrita';
+  }
+  form.querySelector('[name="ativo"]').checked = configuracao?.ativo ?? true;
+  form.querySelector('[name="clientId"]').value = '';
+  form.querySelector('[name="clientSecret"]').value = '';
+  syncApuracaoCBSConfigCredentialRequirements(form);
 }
 
 async function submitApuracaoCBSConfigForm(form) {
@@ -3927,11 +4036,21 @@ async function submitApuracaoCBSConfigForm(form) {
     pushToast('Selecione a empresa para configurar a CBS.', 'error');
     return;
   }
-  const configurada = state.apuracaoAssistida.configuracoes.some((item) => item.clienteId === clienteId);
+  const configuracao = state.apuracaoAssistida.configuracoes.find((item) => item.clienteId === clienteId);
+  const tipoCredencial = String(data.get('tipoCredencial') || 'empresa');
+  const credencialId = String(data.get('credencialId') || '').trim();
   const clientId = String(data.get('clientId') || '').trim();
   const clientSecret = String(data.get('clientSecret') || '').trim();
-  if (!configurada && (!clientId || !clientSecret)) {
-    pushToast('No primeiro cadastro CBS, informe Client ID e Client Secret.', 'error');
+  if (tipoCredencial === 'compartilhada' && !credencialId) {
+    pushToast('Selecione o perfil do escritorio ou procurador.', 'error');
+    return;
+  }
+  if (tipoCredencial === 'empresa' && configuracao?.tipoCredencial !== 'empresa' && (!clientId || !clientSecret)) {
+    pushToast('Informe Client ID e Client Secret da empresa para usar credencial propria.', 'error');
+    return;
+  }
+  if (tipoCredencial === 'empresa' && Boolean(clientId) !== Boolean(clientSecret)) {
+    pushToast('Informe Client ID e Client Secret juntos para substituir a credencial.', 'error');
     return;
   }
 
@@ -3943,8 +4062,9 @@ async function submitApuracaoCBSConfigForm(form) {
       body: {
         ambiente: String(data.get('ambiente') || 'producao_restrita'),
         ativo: data.get('ativo') === 'on',
-        clientId: clientId || undefined,
-        clientSecret: clientSecret || undefined
+        credencialId: tipoCredencial === 'compartilhada' ? credencialId : null,
+        clientId: tipoCredencial === 'empresa' && clientId ? clientId : undefined,
+        clientSecret: tipoCredencial === 'empresa' && clientSecret ? clientSecret : undefined
       }
     });
     const currentForm = document.getElementById('apuracaoCBSConfigForm');
@@ -3959,6 +4079,58 @@ async function submitApuracaoCBSConfigForm(form) {
     pushToast(`Falha ao salvar configuracao CBS: ${toErrorMessage(error)}`, 'error');
   } finally {
     state.apuracaoAssistida.salvando = false;
+    render();
+  }
+}
+
+async function submitApuracaoCBSCredencialForm(form) {
+  const data = new FormData(form);
+  const id = String(data.get('id') || '').trim();
+  const nome = String(data.get('nome') || '').trim();
+  const clientId = String(data.get('clientId') || '').trim();
+  const clientSecret = String(data.get('clientSecret') || '').trim();
+  if (!nome) {
+    pushToast('Informe um nome para identificar o perfil de credencial.', 'error');
+    return;
+  }
+  if (Boolean(clientId) !== Boolean(clientSecret)) {
+    pushToast('Informe Client ID e Client Secret juntos para substituir a credencial.', 'error');
+    return;
+  }
+  if (!id && (!clientId || !clientSecret)) {
+    pushToast('Para criar um perfil, informe Client ID e Client Secret.', 'error');
+    return;
+  }
+
+  state.apuracaoAssistida.salvandoCredencial = true;
+  render();
+  try {
+    await apiRequest(id ? `/apuracao-assistida/credenciais/${encodeURIComponent(id)}` : '/apuracao-assistida/credenciais', {
+      method: id ? 'PUT' : 'POST',
+      body: {
+        nome,
+        ambiente: String(data.get('ambiente') || 'producao_restrita'),
+        ativo: data.get('ativo') === 'on',
+        clientId: clientId || undefined,
+        clientSecret: clientSecret || undefined
+      }
+    });
+    state.apuracaoAssistida.credencialIdEditando = '';
+    const currentForm = document.getElementById('apuracaoCBSCredencialForm');
+    if (currentForm instanceof HTMLFormElement) {
+      currentForm.reset();
+      currentForm.querySelector('[name="id"]').value = '';
+      currentForm.querySelector('[name="ativo"]').checked = true;
+      currentForm.querySelector('[name="clientId"]').value = '';
+      currentForm.querySelector('[name="clientSecret"]').value = '';
+      currentForm.dataset.dirty = 'false';
+    }
+    pushToast('Perfil compartilhado salvo com as credenciais protegidas.', 'success');
+    await loadApuracaoAssistida({ silent: true });
+  } catch (error) {
+    pushToast(`Falha ao salvar perfil compartilhado CBS: ${toErrorMessage(error)}`, 'error');
+  } finally {
+    state.apuracaoAssistida.salvandoCredencial = false;
     render();
   }
 }
@@ -8523,27 +8695,83 @@ function renderNfseGapAuditPage() {
 function renderApuracaoAssistidaPage() {
   const feature = state.apuracaoAssistida;
   const configuracoes = Array.isArray(feature.configuracoes) ? feature.configuracoes : [];
-  const ativas = configuracoes.filter((item) => item.ativo);
+  const credenciais = Array.isArray(feature.credenciais) ? feature.credenciais : [];
+  const isInterno = state.auth.user?.role !== 'cliente';
+  const ativas = configuracoes.filter((item) => item.ativo && item.credenciaisConfiguradas && item.credencialAtiva);
   const clientesOrdenados = [...state.clients]
     .sort((left, right) => String(left.razaoSocial || '').localeCompare(String(right.razaoSocial || ''), 'pt-BR'));
   if (!clientesOrdenados.some((client) => client.id === feature.clienteIdConfigSelecionado)) {
     feature.clienteIdConfigSelecionado = clientesOrdenados[0]?.id || '';
   }
   const configuracaoSelecionada = configuracoes.find((item) => item.clienteId === feature.clienteIdConfigSelecionado);
-  const credenciaisObrigatorias = Boolean(feature.clienteIdConfigSelecionado) && !configuracaoSelecionada;
+  const tipoCredencialSelecionado = isInterno ? configuracaoSelecionada?.tipoCredencial || 'empresa' : 'empresa';
+  const credenciaisObrigatorias = tipoCredencialSelecionado === 'empresa' && configuracaoSelecionada?.tipoCredencial !== 'empresa';
   const empresasOptions = clientesOrdenados
     .map((client) => `<option value="${escapeHtml(client.id)}"${client.id === feature.clienteIdConfigSelecionado ? ' selected' : ''}>${escapeHtml(client.razaoSocial)} — ${escapeHtml(formatCpfCnpj(client.cnpj))}</option>`)
+    .join('');
+  const perfilOptions = credenciais
+    .map((item) => `<option value="${escapeHtml(item.id)}"${item.id === configuracaoSelecionada?.credencialId ? ' selected' : ''}${item.ativo ? '' : ' disabled'}>${escapeHtml(item.nome)} — ${escapeHtml(mapApuracaoCSBAmbiente(item.ambiente))}${item.ativo ? '' : ' (pausada)'}</option>`)
     .join('');
   const configuracoesRows = configuracoes.map((item) => `
     <tr>
       <td><strong>${escapeHtml(item.razaoSocial || 'Empresa')}</strong></td>
       <td>${escapeHtml(formatCpfCnpj(item.cnpj))}</td>
       <td>${escapeHtml(item.cnpjBase || '-')}</td>
+      <td>${escapeHtml(item.tipoCredencial === 'compartilhada' ? `Compartilhada: ${item.credencialNome || 'Perfil'}` : 'Da empresa')}</td>
       <td>${escapeHtml(mapApuracaoCSBAmbiente(item.ambiente))}</td>
-      <td>${statusBadge(item.ativo ? 'Ativa' : 'Pausada', item.ativo ? 'success' : 'neutral')}</td>
-      <td><button class="btn secondary" type="button" data-action="apuracao-cbs-edit-config" data-cliente-id="${escapeHtml(item.clienteId)}">Editar</button></td>
+      <td>${statusBadge(item.ativo && item.credencialAtiva ? 'Ativa' : 'Pausada', item.ativo && item.credencialAtiva ? 'success' : 'neutral')}</td>
+      <td>${isInterno || item.tipoCredencial === 'empresa' ? `<button class="btn secondary" type="button" data-action="apuracao-cbs-edit-config" data-cliente-id="${escapeHtml(item.clienteId)}">Editar</button>` : 'Gerenciada pelo escritório'}</td>
     </tr>
   `).join('');
+  const credenciaisRows = credenciais.map((item) => `
+    <tr>
+      <td><strong>${escapeHtml(item.nome)}</strong></td>
+      <td>${escapeHtml(mapApuracaoCSBAmbiente(item.ambiente))}</td>
+      <td>${escapeHtml(String(item.empresasAssociadas || 0))}</td>
+      <td>${statusBadge(item.ativo ? 'Ativa' : 'Pausada', item.ativo ? 'success' : 'neutral')}</td>
+      <td><button class="btn secondary" type="button" data-action="apuracao-cbs-edit-credential" data-credential-id="${escapeHtml(item.id)}">Editar</button></td>
+    </tr>
+  `).join('');
+  const credencialEditada = credenciais.find((item) => item.id === feature.credencialIdEditando);
+  const credentialProfileSection = isInterno ? `
+    <article class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
+        <div><h3 class="card-title">Perfis de credencial do escritório ou procurador</h3><p class="card-subtitle">Cadastre uma vez e associe o perfil às empresas para as quais o titular possui autorização na Receita.</p></div>
+        <button class="btn secondary" type="button" data-action="apuracao-cbs-new-credential">Novo perfil</button>
+      </div>
+      <form id="apuracaoCBSCredencialForm" style="margin-top:16px;">
+        <input type="hidden" name="id" value="${escapeHtml(credencialEditada?.id || '')}" />
+        <div class="form-grid three">
+          <label class="field">Nome do perfil
+            <input name="nome" maxlength="120" required value="${escapeHtml(credencialEditada?.nome || '')}" placeholder="Ex.: Escritório contábil" />
+          </label>
+          <label class="field">Ambiente CBS
+            <select name="ambiente" required>
+              <option value="producao_restrita"${(credencialEditada?.ambiente || 'producao_restrita') === 'producao_restrita' ? ' selected' : ''}>Produção restrita</option>
+              <option value="producao"${credencialEditada?.ambiente === 'producao' ? ' selected' : ''}>Produção</option>
+            </select>
+          </label>
+          <label class="field">Client ID <span style="color:var(--text-secondary);">(${credencialEditada ? 'em branco mantém o atual' : 'obrigatório no cadastro'})</span>
+            <input name="clientId" autocomplete="off"${credencialEditada ? '' : ' required'} />
+          </label>
+          <label class="field">Client Secret <span style="color:var(--text-secondary);">(${credencialEditada ? 'em branco mantém o atual' : 'obrigatório no cadastro'})</span>
+            <input name="clientSecret" type="password" autocomplete="new-password"${credencialEditada ? '' : ' required'} />
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; padding-top:24px;"><input name="ativo" type="checkbox"${credencialEditada?.ativo === false ? '' : ' checked'} /> Perfil ativo</label>
+        </div>
+        <p class="card-subtitle" style="margin-top:10px;">As credenciais ficam cifradas no servidor e nunca são exibidas novamente.</p>
+        <div class="table-actions" style="margin-top:16px;">
+          <button class="btn primary" type="submit"${feature.salvandoCredencial ? ' disabled' : ''}>${feature.salvandoCredencial ? 'Salvando...' : credencialEditada ? 'Salvar perfil' : 'Criar perfil'}</button>
+        </div>
+      </form>
+      <div class="table-wrapper" style="margin-top:18px;">
+        <table class="data-table">
+          <thead><tr><th>Perfil</th><th>Ambiente</th><th>Empresas associadas</th><th>Status</th><th>Ações</th></tr></thead>
+          <tbody>${credenciaisRows || '<tr><td colspan="5" class="table-state">Nenhum perfil compartilhado cadastrado.</td></tr>'}</tbody>
+        </table>
+      </div>
+    </article>
+  ` : '';
   const selecaoEmpresas = ativas.map((item) => `
     <label style="display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--line); border-radius:10px;">
       <input type="checkbox" name="clienteIds" value="${escapeHtml(item.clienteId)}" data-action="apuracao-cbs-company-select"${feature.clienteIdsSelecionados.has(item.clienteId) ? ' checked' : ''} />
@@ -8608,9 +8836,10 @@ function renderApuracaoAssistidaPage() {
         actions: [actionButton(feature.carregando ? 'Atualizando...' : 'Atualizar', 'apuracao-cbs-refresh', 'secondary', feature.carregando)]
       })}
       ${errorBanner}
+      ${credentialProfileSection}
       <article class="card">
-        <h3 class="card-title">Credenciais por empresa</h3>
-        <p class="card-subtitle">Client ID e Client Secret ficam criptografados no servidor. Em producao, use credenciais da Receita Integra para o ambiente escolhido.</p>
+        <h3 class="card-title">Acesso CBS por empresa</h3>
+        <p class="card-subtitle">Use a credencial própria do CNPJ ou associe um perfil do escritório/procurador autorizado. O ambiente do perfil compartilhado precisa coincidir com o da empresa.</p>
         <form id="apuracaoCBSConfigForm" style="margin-top:16px;">
           <div class="form-grid three">
             <label class="field">Empresa
@@ -8618,19 +8847,36 @@ function renderApuracaoAssistidaPage() {
             </label>
             <label class="field">Ambiente CBS
               <select name="ambiente" required>
-                <option value="producao_restrita">Producao restrita</option>
-                <option value="producao">Producao</option>
+                <option value="producao_restrita"${(configuracaoSelecionada?.ambiente || 'producao_restrita') === 'producao_restrita' ? ' selected' : ''}>Produção restrita</option>
+                <option value="producao"${configuracaoSelecionada?.ambiente === 'producao' ? ' selected' : ''}>Produção</option>
               </select>
             </label>
-            <label class="field">Client ID <span data-apuracao-cbs-credential-hint style="color:var(--text-secondary);">${credenciaisObrigatorias ? '(obrigatorio no primeiro cadastro)' : '(em branco mantem o atual)'}</span>
-              <input name="clientId" autocomplete="off"${credenciaisObrigatorias ? ' required aria-required="true"' : ''} />
-            </label>
-            <label class="field">Client Secret <span data-apuracao-cbs-credential-hint style="color:var(--text-secondary);">${credenciaisObrigatorias ? '(obrigatorio no primeiro cadastro)' : '(em branco mantem o atual)'}</span>
-              <input name="clientSecret" type="password" autocomplete="new-password"${credenciaisObrigatorias ? ' required aria-required="true"' : ''} />
-            </label>
-            <label style="display:flex; align-items:center; gap:8px; padding-top:24px;"><input name="ativo" type="checkbox" checked /> Habilitar consultas em lote</label>
+            ${isInterno
+              ? `<label class="field">Origem da credencial
+                  <select name="tipoCredencial" required>
+                    <option value="empresa"${tipoCredencialSelecionado === 'empresa' ? ' selected' : ''}>Credencial própria da empresa</option>
+                    <option value="compartilhada"${tipoCredencialSelecionado === 'compartilhada' ? ' selected' : ''}>Perfil compartilhado de escritório/procurador</option>
+                  </select>
+                </label>
+                <label class="field" data-apuracao-cbs-profile-fields style="display:${tipoCredencialSelecionado === 'compartilhada' ? '' : 'none'}"${tipoCredencialSelecionado === 'compartilhada' ? '' : ' hidden'}>Perfil compartilhado
+                  <select name="credencialId"${tipoCredencialSelecionado === 'compartilhada' ? ' required aria-required="true"' : ''}>
+                    <option value="">Selecione um perfil</option>${perfilOptions}
+                  </select>
+                </label>`
+              : '<input type="hidden" name="tipoCredencial" value="empresa" />'}
+            <div data-apuracao-cbs-own-credentials style="display:${tipoCredencialSelecionado === 'compartilhada' ? 'none' : ''}"${tipoCredencialSelecionado === 'compartilhada' ? ' hidden' : ''}>
+              <div class="form-grid two">
+                <label class="field">Client ID <span data-apuracao-cbs-credential-hint style="color:var(--text-secondary);">${credenciaisObrigatorias ? '(obrigatório)' : '(em branco mantém o atual)'}</span>
+                  <input name="clientId" autocomplete="off"${credenciaisObrigatorias ? ' required aria-required="true"' : ''} />
+                </label>
+                <label class="field">Client Secret <span data-apuracao-cbs-credential-hint style="color:var(--text-secondary);">${credenciaisObrigatorias ? '(obrigatório)' : '(em branco mantém o atual)'}</span>
+                  <input name="clientSecret" type="password" autocomplete="new-password"${credenciaisObrigatorias ? ' required aria-required="true"' : ''} />
+                </label>
+              </div>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; padding-top:24px;"><input name="ativo" type="checkbox"${configuracaoSelecionada?.ativo === false ? '' : ' checked'} /> Habilitar consultas em lote</label>
           </div>
-          <p class="card-subtitle" data-apuracao-cbs-credential-help style="margin-top:10px;">${credenciaisObrigatorias ? 'Para cadastrar uma empresa pela primeira vez, informe os dois valores da Receita Integra.' : 'Ao editar, deixe os campos vazios para manter as credenciais atuais; informe os dois valores se quiser substitui-las.'}</p>
+          <p class="card-subtitle" data-apuracao-cbs-credential-help style="margin-top:10px;">${tipoCredencialSelecionado === 'compartilhada' ? 'Use o perfil apenas para CNPJs cobertos pela autorização do titular.' : credenciaisObrigatorias ? 'Informe os dois valores da Receita Integra da empresa.' : 'Ao editar, deixe os campos vazios para manter a credencial atual.'}</p>
           <div class="table-actions" style="margin-top:16px;">
             <button class="btn primary" type="submit"${feature.salvando || !state.clients.length ? ' disabled' : ''}>${feature.salvando ? 'Salvando...' : 'Salvar configuracao'}</button>
           </div>
@@ -8639,11 +8885,11 @@ function renderApuracaoAssistidaPage() {
 
       <article class="card">
         <h3 class="card-title">Empresas configuradas</h3>
-        <p class="card-subtitle">${configuracoes.length} empresa(s) com acesso cadastrado; ${ativas.length} habilitada(s) para consulta.</p>
+        <p class="card-subtitle">${configuracoes.length} empresa(s) com configuração; ${ativas.length} habilitada(s) para consulta.</p>
         <div class="table-wrapper" style="margin-top:14px;">
           <table class="data-table">
-            <thead><tr><th>Empresa</th><th>CNPJ</th><th>Raiz</th><th>Ambiente</th><th>Status</th><th>Acoes</th></tr></thead>
-            <tbody>${configuracoesRows || `<tr><td colspan="6" class="table-state">Nenhuma empresa configurada para CBS.</td></tr>`}</tbody>
+            <thead><tr><th>Empresa</th><th>CNPJ</th><th>Raiz</th><th>Credencial</th><th>Ambiente</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody>${configuracoesRows || `<tr><td colspan="7" class="table-state">Nenhuma empresa configurada para CBS.</td></tr>`}</tbody>
           </table>
         </div>
       </article>
@@ -15838,6 +16084,11 @@ function onDocumentInput(event) {
   }
 
   if (target.closest('#apuracaoCBSConfigForm')) {
+    target.form.dataset.dirty = 'true';
+    return;
+  }
+
+  if (target.closest('#apuracaoCBSCredencialForm')) {
     target.form.dataset.dirty = 'true';
     return;
   }

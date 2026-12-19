@@ -8,6 +8,8 @@ describe('ApuracaoAssistidaController (e2e)', () => {
   let app: INestApplication;
   const apuracaoService = {
     listConfiguracoes: jest.fn().mockResolvedValue([]),
+    listCredenciais: jest.fn().mockResolvedValue([]),
+    saveCredencial: jest.fn().mockResolvedValue({ id: '550e8400-e29b-41d4-a716-446655440002', nome: 'Escritorio', ativo: true }),
     saveConfiguracao: jest.fn().mockResolvedValue({ clienteId: '550e8400-e29b-41d4-a716-446655440001', credenciaisConfiguradas: true }),
     startBatch: jest.fn().mockResolvedValue({ id: 'lote-1', totalEmpresas: 1, totalSolicitacoes: 4 }),
     listLotes: jest.fn().mockResolvedValue({ items: [] }),
@@ -46,7 +48,37 @@ describe('ApuracaoAssistidaController (e2e)', () => {
       .put(`/apuracao-assistida/configuracoes/${clienteId}`)
       .send({ clientId: 'id-teste', clientSecret: 'segredo-teste', ambiente: 'producao_restrita', ativo: true })
       .expect(200);
-    expect(apuracaoService.saveConfiguracao).toHaveBeenCalledWith(clienteId, expect.objectContaining({ ambiente: 'producao_restrita' }));
+    expect(apuracaoService.saveConfiguracao).toHaveBeenCalledWith(
+      clienteId,
+      expect.objectContaining({ ambiente: 'producao_restrita' }),
+      undefined
+    );
+
+    await request(app.getHttpServer())
+      .put(`/apuracao-assistida/configuracoes/${clienteId}`)
+      .send({ credencialId: '550e8400-e29b-41d4-a716-446655440002', ambiente: 'producao_restrita', ativo: true })
+      .expect(200);
+    expect(apuracaoService.saveConfiguracao).toHaveBeenLastCalledWith(
+      clienteId,
+      expect.objectContaining({ credencialId: '550e8400-e29b-41d4-a716-446655440002' }),
+      undefined
+    );
+  });
+
+  it('lista e grava perfis compartilhados sem expor a chamada externa', async () => {
+    const credencialId = '550e8400-e29b-41d4-a716-446655440002';
+    await request(app.getHttpServer()).get('/apuracao-assistida/credenciais').expect(200, []);
+    await request(app.getHttpServer())
+      .post('/apuracao-assistida/credenciais')
+      .send({ nome: 'Escritorio', clientId: 'id-teste', clientSecret: 'segredo-teste', ambiente: 'producao_restrita' })
+      .expect(201);
+    expect(apuracaoService.saveCredencial).toHaveBeenCalledWith(null, expect.objectContaining({ nome: 'Escritorio' }));
+
+    await request(app.getHttpServer())
+      .put(`/apuracao-assistida/credenciais/${credencialId}`)
+      .send({ nome: 'Escritorio', ambiente: 'producao_restrita', ativo: false })
+      .expect(200);
+    expect(apuracaoService.saveCredencial).toHaveBeenCalledWith(credencialId, expect.objectContaining({ ativo: false }));
   });
 
   it('cria lote para IDs validos e rejeita identificador malformado', async () => {

@@ -3,7 +3,7 @@ export type ApuracaoCBSAmbiente = 'producao' | 'producao_restrita';
 export type ApuracaoCBSSituacao = 'PENDENTE' | 'EM_PROCESSAMENTO' | 'CONCLUIDA' | 'ERRO' | 'EXPIRADA';
 
 export interface ApuracaoCBSTokenParams {
-  configuracaoId: string;
+  credentialFingerprint: string;
   clientId: string;
   clientSecret: string;
 }
@@ -43,14 +43,17 @@ export interface ApuracaoCBSClient {
   consultarSituacao(params: ApuracaoCBSStatusParams): Promise<ApuracaoCBSStatusResult>;
   obterUrlDownload(params: ApuracaoCBSStatusParams): Promise<ApuracaoCBSDownloadResult>;
   baixarArquivo(urlAssinada: string): Promise<Buffer>;
-  limparToken(configuracaoId: string): void;
+  limparToken(credentialFingerprint: string): void;
 }
+
+export type ApuracaoCBSEtapa = 'autenticacao' | 'solicitacao' | 'status' | 'download';
 
 export class ApuracaoCBSError extends Error {
   constructor(
     message: string,
     readonly codigo: string,
-    readonly httpStatus?: number
+    readonly httpStatus?: number,
+    readonly etapa?: ApuracaoCBSEtapa
   ) {
     super(message);
     this.name = 'ApuracaoCBSError';

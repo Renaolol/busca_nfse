@@ -17,6 +17,7 @@ import { LocalStorageService } from '../storage/storage.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import { APURACAO_CBS_CLIENT, ApuracaoCBSClient, ApuracaoCBSError, ApuracaoCBSApiTipo as ApiTipo } from '../../integrations/apuracao-cbs/apuracao-cbs.types';
 import { SaveApuracaoCBSConfiguracaoDto } from './dto/save-apuracao-cbs-configuracao.dto';
+import { SaveApuracaoCBSCredencialDto } from './dto/save-apuracao-cbs-credencial.dto';
 import { StartApuracaoCBSLoteDto } from './dto/start-apuracao-cbs-lote.dto';
 
 const API_TIPOS: ApuracaoCBSApiTipo[] = ['debitos', 'creditos', 'pagamentos', 'recolhimentos'];
@@ -74,13 +75,77 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
   async listConfiguracoes(clienteId?: string) {
     const items = await this.prisma.apuracaoCBSConfiguracao.findMany({
       where: clienteId ? { clienteId } : {},
-      include: { cliente: { select: { id: true, razaoSocial: true, cnpj: true } } },
+      include: {
+        cliente: { select: { id: true, razaoSocial: true, cnpj: true } },
+        credencial: { select: { id: true, nome: true, ativo: true, ambiente: true } }
+      },
       orderBy: [{ cliente: { razaoSocial: 'asc' } }]
     });
     return items.map((item) => this.mapConfiguracao(item));
   }
 
-  async saveConfiguracao(clienteId: string, dto: SaveApuracaoCBSConfiguracaoDto) {
+  async listCredenciais() {
+    const items = await this.prisma.apuracaoCBSCredencial.findMany({
+      include: { _count: { select: { configuracoes: true } } },
+      orderBy: [{ nome: 'asc' }]
+    });
+    return items.map((item) => this.mapCredencial(item));
+  }
+
+  async saveCredencial(id: string | null, dto: SaveApuracaoCBSCredencialDto) {
+    const existente = id ? await this.prisma.apuracaoCBSCredencial.findUnique({ where: { id } }) : null;
+    if (id && !existente) {
+      throw new NotFoundException('Perfil de credencial CBS nao encontrado.');
+    }
+    const nome = dto.nome.trim();
+    if (!nome) {
+      throw new BadRequestException('Informe um nome para o perfil de credencial compartilhado.');
+    }
+    if (existente && existente.ambiente !== dto.ambiente) {
+      const empresasAssociadas = await this.prisma.apuracaoCBSConfiguracao.count({ where: { credencialId: existente.id } });
+      if (empresasAssociadas > 0) {
+        throw new BadRequestException('Desassocie as empresas antes de alterar o ambiente deste perfil compartilhado.');
+      }
+    }
+
+    const clientId = this.normalizeSecret(dto.clientId);
+    const clientSecret = this.normalizeSecret(dto.clientSecret);
+    if (Boolean(clientId) !== Boolean(clientSecret)) {
+      throw new BadRequestException('Informe Client ID e Client Secret juntos para substituir a credencial.');
+    }
+    if (!existente && (!clientId || !clientSecret)) {
+      throw new BadRequestException('Informe Client ID e Client Secret para criar o perfil compartilhado.');
+    }
+
+    const previousFingerprint = existente
+      ? this.credentialFingerprint(
+          this.crypto.decrypt(existente.clientIdCriptografado).toString('utf8'),
+          this.crypto.decrypt(existente.clientSecretCriptografado).toString('utf8')
+        )
+      : null;
+    const data: Prisma.ApuracaoCBSCredencialUncheckedCreateInput = {
+      nome,
+      ambiente: dto.ambiente,
+      ativo: dto.ativo ?? existente?.ativo ?? true,
+      clientIdCriptografado: clientId ? this.crypto.encrypt(clientId) : existente!.clientIdCriptografado,
+      clientSecretCriptografado: clientSecret ? this.crypto.encrypt(clientSecret) : existente!.clientSecretCriptografado
+    };
+    const saved = existente
+      ? await this.prisma.apuracaoCBSCredencial.update({
+          where: { id: existente.id },
+          data,
+          include: { _count: { select: { configuracoes: true } } }
+        })
+      : await this.prisma.apuracaoCBSCredencial.create({
+          data,
+          include: { _count: { select: { configuracoes: true } } }
+        });
+    if (previousFingerprint) this.cbsClient.limparToken(previousFingerprint);
+    this.cbsClient.limparToken(this.credentialFingerprint(clientId ?? this.crypto.decrypt(saved.clientIdCriptografado).toString('utf8'), clientSecret ?? this.crypto.decrypt(saved.clientSecretCriptografado).toString('utf8')));
+    return this.mapCredencial(saved);
+  }
+
+  async saveConfiguracao(clienteId: string, dto: SaveApuracaoCBSConfiguracaoDto, authUser: AuthenticatedUser) {
     const cliente = await this.prisma.cliente.findUnique({
       where: { id: clienteId },
       select: { id: true, razaoSocial: true, cnpj: true }
@@ -93,17 +158,49 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
     const existente = await this.prisma.apuracaoCBSConfiguracao.findUnique({ where: { clienteId } });
     const clientId = this.normalizeSecret(dto.clientId);
     const clientSecret = this.normalizeSecret(dto.clientSecret);
-    if (!existente && (!clientId || !clientSecret)) {
-      throw new BadRequestException('Informe Client ID e Client Secret para configurar a integracao.');
+    if (Boolean(clientId) !== Boolean(clientSecret)) {
+      throw new BadRequestException('Informe Client ID e Client Secret juntos para configurar a integracao.');
+    }
+    const credencialId = dto.credencialId !== undefined ? dto.credencialId || null : existente?.credencialId ?? null;
+    let credencialCompartilhada: { id: string; nome: string; ativo: boolean; ambiente: ApuracaoCBSAmbiente; clientIdCriptografado: string; clientSecretCriptografado: string } | null = null;
+    let clientIdCriptografado: string | null = null;
+    let clientSecretCriptografado: string | null = null;
+
+    if (credencialId) {
+      if (authUser.role === 'cliente') {
+        throw new ForbiddenException('Somente usuarios internos podem associar um perfil de credencial compartilhado.');
+      }
+      if (clientId || clientSecret) {
+        throw new BadRequestException('Ao usar um perfil compartilhado, nao envie Client ID ou Client Secret no cadastro da empresa.');
+      }
+      credencialCompartilhada = await this.prisma.apuracaoCBSCredencial.findUnique({ where: { id: credencialId } });
+      if (!credencialCompartilhada) {
+        throw new NotFoundException('Perfil de credencial CBS nao encontrado.');
+      }
+      if (!credencialCompartilhada.ativo) {
+        throw new BadRequestException('O perfil de credencial CBS selecionado esta pausado.');
+      }
+      if (credencialCompartilhada.ambiente !== dto.ambiente) {
+        throw new BadRequestException('O ambiente da empresa deve ser igual ao ambiente do perfil de credencial compartilhado.');
+      }
+    } else if (clientId && clientSecret) {
+      clientIdCriptografado = this.crypto.encrypt(clientId);
+      clientSecretCriptografado = this.crypto.encrypt(clientSecret);
+    } else if (existente && !existente.credencialId && existente.clientIdCriptografado && existente.clientSecretCriptografado) {
+      clientIdCriptografado = existente.clientIdCriptografado;
+      clientSecretCriptografado = existente.clientSecretCriptografado;
+    } else {
+      throw new BadRequestException('Informe um perfil compartilhado ou Client ID e Client Secret para configurar a integracao.');
     }
 
     const data: Prisma.ApuracaoCBSConfiguracaoUncheckedCreateInput = {
       clienteId,
       cnpjBase,
+      credencialId,
       ambiente: dto.ambiente,
       ativo: dto.ativo ?? existente?.ativo ?? true,
-      clientIdCriptografado: clientId ? this.crypto.encrypt(clientId) : existente!.clientIdCriptografado,
-      clientSecretCriptografado: clientSecret ? this.crypto.encrypt(clientSecret) : existente!.clientSecretCriptografado
+      clientIdCriptografado,
+      clientSecretCriptografado
     };
 
     const saved = await this.prisma.apuracaoCBSConfiguracao.upsert({
@@ -111,14 +208,30 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
       create: data,
       update: {
         cnpjBase,
+        credencialId,
         ambiente: data.ambiente,
         ativo: data.ativo,
         clientIdCriptografado: data.clientIdCriptografado,
         clientSecretCriptografado: data.clientSecretCriptografado
       },
-      include: { cliente: { select: { id: true, razaoSocial: true, cnpj: true } } }
+      include: {
+        cliente: { select: { id: true, razaoSocial: true, cnpj: true } },
+        credencial: { select: { id: true, nome: true, ativo: true, ambiente: true } }
+      }
     });
-    this.cbsClient.limparToken(saved.id);
+    if (existente && !existente.credencialId && existente.clientIdCriptografado && existente.clientSecretCriptografado) {
+      this.cbsClient.limparToken(this.credentialFingerprint(
+        this.crypto.decrypt(existente.clientIdCriptografado).toString('utf8'),
+        this.crypto.decrypt(existente.clientSecretCriptografado).toString('utf8')
+      ));
+    }
+    if (clientId && clientSecret) this.cbsClient.limparToken(this.credentialFingerprint(clientId, clientSecret));
+    if (credencialCompartilhada) {
+      this.cbsClient.limparToken(this.credentialFingerprint(
+        this.crypto.decrypt(credencialCompartilhada.clientIdCriptografado).toString('utf8'),
+        this.crypto.decrypt(credencialCompartilhada.clientSecretCriptografado).toString('utf8')
+      ));
+    }
     return this.mapConfiguracao(saved);
   }
 
@@ -140,14 +253,20 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
       clienteIds = [dto.clienteId];
     }
 
-    const configuracoes = await this.prisma.apuracaoCBSConfiguracao.findMany({
+    const configuracoesEncontradas = await this.prisma.apuracaoCBSConfiguracao.findMany({
       where: {
         ativo: true,
         cliente: { ativo: true, ...(clienteIds ? { id: { in: clienteIds } } : {}) }
       },
-      include: { cliente: { select: { id: true, razaoSocial: true, cnpj: true } } },
+      include: {
+        cliente: { select: { id: true, razaoSocial: true, cnpj: true } },
+        credencial: { select: { id: true, nome: true, ativo: true, ambiente: true } }
+      },
       orderBy: [{ cliente: { razaoSocial: 'asc' } }]
     });
+    const configuracoes = configuracoesEncontradas.filter((item) => item.credencialId
+      ? Boolean(item.credencial?.ativo)
+      : Boolean(item.clientIdCriptografado && item.clientSecretCriptografado));
 
     if (clienteIds && configuracoes.length !== clienteIds.length) {
       throw new BadRequestException('Uma ou mais empresas selecionadas nao possuem configuracao CBS ativa.');
@@ -262,17 +381,26 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
     try {
       const request = await this.prisma.apuracaoCBSSolicitacao.findUnique({
         where: { id },
-        include: { configuracao: true }
+        include: { configuracao: { include: { credencial: true } } }
       });
       if (!request || request.leaseId !== leaseId) {
         return;
       }
 
-      const clientId = this.crypto.decrypt(request.configuracao.clientIdCriptografado).toString('utf8');
-      const clientSecret = this.crypto.decrypt(request.configuracao.clientSecretCriptografado).toString('utf8');
+      const credencial = request.configuracao.credencial;
+      if (credencial && !credencial.ativo) {
+        throw new ApuracaoCBSError('O perfil de credencial compartilhado foi pausado.', 'CREDENCIAL_INATIVA');
+      }
+      const clientIdCriptografado = credencial?.clientIdCriptografado ?? request.configuracao.clientIdCriptografado;
+      const clientSecretCriptografado = credencial?.clientSecretCriptografado ?? request.configuracao.clientSecretCriptografado;
+      if (!clientIdCriptografado || !clientSecretCriptografado) {
+        throw new ApuracaoCBSError('A empresa nao possui credenciais CBS configuradas.', 'CREDENCIAL_AUSENTE');
+      }
+      const clientId = this.crypto.decrypt(clientIdCriptografado).toString('utf8');
+      const clientSecret = this.crypto.decrypt(clientSecretCriptografado).toString('utf8');
       const credentialFingerprint = this.credentialFingerprint(clientId, clientSecret);
       const token = await this.cbsClient.obterToken({
-        configuracaoId: request.configuracaoId,
+        credentialFingerprint,
         clientId,
         clientSecret
       });
@@ -488,6 +616,10 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
     ativo: boolean;
     updatedAt: Date;
     cliente: { id: string; razaoSocial: string; cnpj: string };
+    credencialId?: string | null;
+    clientIdCriptografado?: string | null;
+    clientSecretCriptografado?: string | null;
+    credencial?: { id: string; nome: string; ativo: boolean; ambiente: ApuracaoCBSAmbiente } | null;
   }) {
     return {
       clienteId: item.clienteId,
@@ -496,7 +628,29 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
       cnpjBase: item.cnpjBase,
       ambiente: item.ambiente,
       ativo: item.ativo,
-      credenciaisConfiguradas: true,
+      tipoCredencial: item.credencialId ? 'compartilhada' : 'empresa',
+      credencialId: item.credencial?.id ?? null,
+      credencialNome: item.credencial?.nome ?? null,
+      credencialAtiva: item.credencial ? item.credencial.ativo : true,
+      credenciaisConfiguradas: Boolean(item.credencialId || (item.clientIdCriptografado && item.clientSecretCriptografado)),
+      atualizadoEm: item.updatedAt.toISOString()
+    };
+  }
+
+  private mapCredencial(item: {
+    id: string;
+    nome: string;
+    ambiente: ApuracaoCBSAmbiente;
+    ativo: boolean;
+    updatedAt: Date;
+    _count: { configuracoes: number };
+  }) {
+    return {
+      id: item.id,
+      nome: item.nome,
+      ambiente: item.ambiente,
+      ativo: item.ativo,
+      empresasAssociadas: item._count.configuracoes,
       atualizadoEm: item.updatedAt.toISOString()
     };
   }

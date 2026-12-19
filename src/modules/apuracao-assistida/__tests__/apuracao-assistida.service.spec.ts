@@ -10,7 +10,8 @@ describe('ApuracaoAssistidaService', () => {
   let service: ApuracaoAssistidaService;
   let prisma: {
     cliente: { findUnique: jest.Mock };
-    apuracaoCBSConfiguracao: { findUnique: jest.Mock; upsert: jest.Mock };
+    apuracaoCBSCredencial: { findUnique: jest.Mock; findMany: jest.Mock; create: jest.Mock; update: jest.Mock };
+    apuracaoCBSConfiguracao: { findUnique: jest.Mock; findMany: jest.Mock; count: jest.Mock; upsert: jest.Mock };
     apuracaoCBSLote: { findUnique: jest.Mock; update: jest.Mock };
     apuracaoCBSSolicitacao: { findMany: jest.Mock; findUnique: jest.Mock; update: jest.Mock; updateMany: jest.Mock };
     apuracaoCBSQuota: { findUnique: jest.Mock; create: jest.Mock; updateMany: jest.Mock };
@@ -22,7 +23,8 @@ describe('ApuracaoAssistidaService', () => {
     process.env.CERT_MASTER_KEY = 'test-master-key-para-apuracao-cbs';
     prisma = {
       cliente: { findUnique: jest.fn() },
-      apuracaoCBSConfiguracao: { findUnique: jest.fn(), upsert: jest.fn() },
+      apuracaoCBSCredencial: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn() },
+      apuracaoCBSConfiguracao: { findUnique: jest.fn(), findMany: jest.fn(), count: jest.fn(), upsert: jest.fn() },
       apuracaoCBSLote: { findUnique: jest.fn(), update: jest.fn() },
       apuracaoCBSSolicitacao: { findMany: jest.fn(), findUnique: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
       apuracaoCBSQuota: { findUnique: jest.fn(), create: jest.fn(), updateMany: jest.fn() }
@@ -63,7 +65,7 @@ describe('ApuracaoAssistidaService', () => {
       clientSecret: 'client-secret-secreto',
       ambiente: 'producao_restrita',
       ativo: true
-    });
+    }, { userId: 'user-1', username: 'admin', role: 'admin', sessionId: 'session-1', sessionExpiresAt: '2026-12-19T12:00:00.000Z' });
 
     const savedArgs = prisma.apuracaoCBSConfiguracao.upsert.mock.calls[0][0];
     expect(savedArgs.create.cnpjBase).toBe('ABCDEF12');
@@ -74,15 +76,72 @@ describe('ApuracaoAssistidaService', () => {
     expect(result).toMatchObject({ clienteId: 'cliente-1', cnpjBase: 'ABCDEF12', credenciaisConfiguradas: true });
     expect(result).not.toHaveProperty('clientId');
     expect(result).not.toHaveProperty('clientSecret');
-    expect(cbsClient.limparToken).toHaveBeenCalledWith('config-1');
+    expect(cbsClient.limparToken).toHaveBeenCalledWith(expect.stringMatching(/^[0-9a-f]{64}$/));
   });
 
   it('exige as duas credenciais na primeira configuracao', async () => {
     prisma.cliente.findUnique.mockResolvedValue({ id: 'cliente-1', razaoSocial: 'Empresa Teste', cnpj: '12345678000190' });
     prisma.apuracaoCBSConfiguracao.findUnique.mockResolvedValue(null);
 
-    await expect(service.saveConfiguracao('cliente-1', { ambiente: 'producao_restrita' })).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.saveConfiguracao('cliente-1', { ambiente: 'producao_restrita' }, { userId: 'user-1', username: 'admin', role: 'admin', sessionId: 'session-1', sessionExpiresAt: '2026-12-19T12:00:00.000Z' })).rejects.toBeInstanceOf(BadRequestException);
     expect(prisma.apuracaoCBSConfiguracao.upsert).not.toHaveBeenCalled();
+  });
+
+  it('cifra um perfil compartilhado e nao devolve Client ID ou Secret', async () => {
+    prisma.apuracaoCBSCredencial.create.mockImplementation(async (args) => ({
+      id: '00000000-0000-4000-8000-000000000001',
+      ...args.data,
+      updatedAt: new Date('2026-12-19T12:00:00.000Z'),
+      _count: { configuracoes: 0 }
+    }));
+
+    const result = await service.saveCredencial(null, {
+      nome: 'Escritorio contabilidade',
+      clientId: 'id-do-escritorio',
+      clientSecret: 'secret-do-escritorio',
+      ambiente: 'producao_restrita',
+      ativo: true
+    });
+
+    const savedArgs = prisma.apuracaoCBSCredencial.create.mock.calls[0][0];
+    expect(savedArgs.data.clientIdCriptografado).not.toBe('id-do-escritorio');
+    expect(savedArgs.data.clientSecretCriptografado).not.toBe('secret-do-escritorio');
+    expect(result).toMatchObject({ id: '00000000-0000-4000-8000-000000000001', nome: 'Escritorio contabilidade', empresasAssociadas: 0 });
+    expect(result).not.toHaveProperty('clientId');
+    expect(result).not.toHaveProperty('clientSecret');
+  });
+
+  it('associa uma empresa ao perfil compartilhado sem duplicar os segredos', async () => {
+    const crypto = new CryptoService();
+    const credential = {
+      id: '00000000-0000-4000-8000-000000000001',
+      nome: 'Escritorio contabilidade',
+      clientIdCriptografado: crypto.encrypt('id-do-escritorio'),
+      clientSecretCriptografado: crypto.encrypt('secret-do-escritorio'),
+      ambiente: 'producao_restrita',
+      ativo: true
+    };
+    const cliente = { id: 'cliente-1', razaoSocial: 'Empresa Teste', cnpj: '12345678000190' };
+    prisma.cliente.findUnique.mockResolvedValue(cliente);
+    prisma.apuracaoCBSConfiguracao.findUnique.mockResolvedValue(null);
+    prisma.apuracaoCBSCredencial.findUnique.mockResolvedValue(credential);
+    prisma.apuracaoCBSConfiguracao.upsert.mockImplementation(async (args) => ({
+      id: 'config-1',
+      ...args.create,
+      updatedAt: new Date('2026-12-19T12:00:00.000Z'),
+      cliente,
+      credencial: { id: credential.id, nome: credential.nome, ativo: credential.ativo, ambiente: credential.ambiente }
+    }));
+
+    const result = await service.saveConfiguracao('cliente-1', {
+      credencialId: '00000000-0000-4000-8000-000000000001',
+      ambiente: 'producao_restrita',
+      ativo: true
+    }, { userId: 'user-1', username: 'admin', role: 'admin', sessionId: 'session-1', sessionExpiresAt: '2026-12-19T12:00:00.000Z' });
+
+    const savedArgs = prisma.apuracaoCBSConfiguracao.upsert.mock.calls[0][0];
+    expect(savedArgs.create).toMatchObject({ credencialId: '00000000-0000-4000-8000-000000000001', clientIdCriptografado: null, clientSecretCriptografado: null });
+    expect(result).toMatchObject({ tipoCredencial: 'compartilhada', credencialId: '00000000-0000-4000-8000-000000000001', credencialNome: 'Escritorio contabilidade' });
   });
 
   it('filtra solicitacoes e contadores do lote pelo escopo da empresa', async () => {
@@ -124,8 +183,17 @@ describe('ApuracaoAssistidaService', () => {
       id: 'config-1',
       clienteId: 'cliente-1',
       cnpjBase: '12345678',
-      clientIdCriptografado: new CryptoService().encrypt('client-id'),
-      clientSecretCriptografado: new CryptoService().encrypt('client-secret'),
+      clientIdCriptografado: null,
+      clientSecretCriptografado: null,
+      credencialId: '00000000-0000-4000-8000-000000000001',
+      credencial: {
+        id: '00000000-0000-4000-8000-000000000001',
+        nome: 'Escritorio contabilidade',
+        clientIdCriptografado: new CryptoService().encrypt('client-id'),
+        clientSecretCriptografado: new CryptoService().encrypt('client-secret'),
+        ambiente: 'producao_restrita',
+        ativo: true
+      },
       ambiente: 'producao_restrita',
       ativo: true
     };
@@ -188,6 +256,11 @@ describe('ApuracaoAssistidaService', () => {
     );
 
     await service.processPending();
+    expect(client.obterToken).toHaveBeenCalledWith(expect.objectContaining({
+      clientId: 'client-id',
+      clientSecret: 'client-secret',
+      credentialFingerprint: expect.stringMatching(/^[0-9a-f]{64}$/)
+    }));
     expect(client.iniciarSolicitacao).toHaveBeenCalledWith({ ambiente: 'producao_restrita', tipo: 'debitos', cnpjBase: '12345678', token: 'token-cbs' });
     expect(prisma.apuracaoCBSQuota.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ credentialFingerprint: expect.stringMatching(/^[0-9a-f]{64}$/), tipo: 'debitos', chamadas: 1 })

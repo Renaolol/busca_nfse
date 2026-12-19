@@ -1,7 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 export class SaveApuracaoCBSConfiguracaoDto {
+  @ApiPropertyOptional({ nullable: true, description: 'ID de um perfil de credencial compartilhado. Null ou omitido mantém a credencial própria quando compatível.' })
+  @IsOptional()
+  @IsUUID('4')
+  credencialId?: string | null;
+
   @ApiPropertyOptional({ description: 'Client ID da Receita Integra. Pode ser omitido ao manter uma credencial existente.' })
   @IsOptional()
   @IsString()

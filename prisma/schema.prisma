@@ -972,10 +972,9 @@ model SimplesNacionalEmpresa {
   @@map("simples_nacional_empresas")
 }
 
-model ApuracaoCBSConfiguracao {
+model ApuracaoCBSCredencial {
   id                        String              @id @default(uuid()) @db.Uuid
-  clienteId                 String              @unique @map("cliente_id") @db.Uuid
-  cnpjBase                  String              @map("cnpj_base") @db.VarChar(8)
+  nome                      String              @db.VarChar(120)
   clientIdCriptografado     String              @map("client_id_criptografado") @db.Text
   clientSecretCriptografado String              @map("client_secret_criptografado") @db.Text
   ambiente                  ApuracaoCBSAmbiente @default(producao_restrita)
@@ -983,9 +982,28 @@ model ApuracaoCBSConfiguracao {
   createdAt                 DateTime            @default(now()) @map("created_at")
   updatedAt                 DateTime            @updatedAt @map("updated_at")
 
-  cliente      Cliente                     @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  configuracoes ApuracaoCBSConfiguracao[]
+
+  @@map("apuracao_cbs_credenciais")
+}
+
+model ApuracaoCBSConfiguracao {
+  id                        String              @id @default(uuid()) @db.Uuid
+  clienteId                 String              @unique @map("cliente_id") @db.Uuid
+  cnpjBase                  String              @map("cnpj_base") @db.VarChar(8)
+  clientIdCriptografado     String?             @map("client_id_criptografado") @db.Text
+  clientSecretCriptografado String?             @map("client_secret_criptografado") @db.Text
+  credencialId              String?             @map("credencial_id") @db.Uuid
+  ambiente                  ApuracaoCBSAmbiente @default(producao_restrita)
+  ativo                     Boolean             @default(true)
+  createdAt                 DateTime            @default(now()) @map("created_at")
+  updatedAt                 DateTime            @updatedAt @map("updated_at")
+
+  cliente      Cliente                  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  credencial   ApuracaoCBSCredencial?   @relation(fields: [credencialId], references: [id], onDelete: Restrict)
   solicitacoes ApuracaoCBSSolicitacao[]
 
+  @@index([credencialId], map: "apuracao_cbs_configuracoes_credencial_id_idx")
   @@map("apuracao_cbs_configuracoes")
 }
 

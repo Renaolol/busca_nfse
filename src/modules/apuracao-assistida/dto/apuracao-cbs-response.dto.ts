@@ -1,5 +1,25 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+export class ApuracaoCBSCredencialDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  nome!: string;
+
+  @ApiProperty({ enum: ['producao', 'producao_restrita'] })
+  ambiente!: 'producao' | 'producao_restrita';
+
+  @ApiProperty()
+  ativo!: boolean;
+
+  @ApiProperty()
+  empresasAssociadas!: number;
+
+  @ApiProperty()
+  atualizadoEm!: string;
+}
+
 export class ApuracaoCBSConfiguracaoDto {
   @ApiProperty()
   clienteId!: string;
@@ -18,6 +38,18 @@ export class ApuracaoCBSConfiguracaoDto {
 
   @ApiProperty()
   ativo!: boolean;
+
+  @ApiProperty({ enum: ['empresa', 'compartilhada'] })
+  tipoCredencial!: 'empresa' | 'compartilhada';
+
+  @ApiPropertyOptional({ nullable: true })
+  credencialId!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  credencialNome!: string | null;
+
+  @ApiProperty()
+  credencialAtiva!: boolean;
 
   @ApiProperty()
   credenciaisConfiguradas!: boolean;

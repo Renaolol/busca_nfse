@@ -9,7 +9,8 @@ import {
   ApuracaoCBSSolicitacaoResult,
   ApuracaoCBSStatusParams,
   ApuracaoCBSStatusResult,
-  ApuracaoCBSTokenParams
+  ApuracaoCBSTokenParams,
+  ApuracaoCBSEtapa
 } from './apuracao-cbs.types';
 
 interface TokenCacheEntry {
@@ -27,7 +28,7 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
   };
 
   async obterToken(params: ApuracaoCBSTokenParams): Promise<string> {
-    const cached = this.tokenCache.get(params.configuracaoId);
+    const cached = this.tokenCache.get(params.credentialFingerprint);
     if (cached && cached.expiresAt > Date.now() + 30_000) {
       return cached.token;
     }
@@ -41,14 +42,14 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
       body
-    });
+    }, 'autenticacao');
     const token = this.readString(response.access_token);
     if (!token) {
-      throw new ApuracaoCBSError('A Receita Federal nao retornou access_token.', 'TOKEN_AUSENTE');
+      throw new ApuracaoCBSError('Autenticacao do token: a Receita Federal nao retornou access_token.', 'TOKEN_AUSENTE', undefined, 'autenticacao');
     }
 
     const expiresIn = this.toPositiveInteger(response.expires_in, 3600);
-    this.tokenCache.set(params.configuracaoId, { token, expiresAt: Date.now() + expiresIn * 1000 });
+    this.tokenCache.set(params.credentialFingerprint, { token, expiresAt: Date.now() + expiresIn * 1000 });
     return token;
   }
 
@@ -58,10 +59,10 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
       method: 'POST',
       headers: { Authorization: `Bearer ${params.token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ urlRetorno: '' })
-    });
+    }, 'solicitacao');
     const tiqueteSolicitacao = this.readString(response.tiqueteSolicitacao);
     if (!tiqueteSolicitacao) {
-      throw this.providerError(response, 'A Receita Federal nao retornou o tiquete da solicitacao.');
+      throw this.providerError(response, 'A Receita Federal nao retornou o tiquete da solicitacao.', undefined, 'solicitacao');
     }
 
     return {
@@ -73,11 +74,12 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
   async consultarSituacao(params: ApuracaoCBSStatusParams): Promise<ApuracaoCBSStatusResult> {
     const response = await this.fetchJson(
       `${this.baseUrl(params.ambiente)}/situacao/${encodeURIComponent(params.tiqueteSolicitacao)}`,
-      { method: 'GET', headers: { Authorization: `Bearer ${params.token}`, Accept: 'application/json' } }
+      { method: 'GET', headers: { Authorization: `Bearer ${params.token}`, Accept: 'application/json' } },
+      'status'
     );
     const situacao = this.readString(response.situacao)?.toUpperCase();
     if (!['PENDENTE', 'EM_PROCESSAMENTO', 'CONCLUIDA', 'ERRO', 'EXPIRADA'].includes(situacao ?? '')) {
-      throw this.providerError(response, 'A Receita Federal retornou uma situacao desconhecida.');
+      throw this.providerError(response, 'A Receita Federal retornou uma situacao desconhecida.', undefined, 'status');
     }
 
     return {
@@ -90,11 +92,12 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
   async obterUrlDownload(params: ApuracaoCBSStatusParams): Promise<ApuracaoCBSDownloadResult> {
     const response = await this.fetchJson(
       `${this.baseUrl(params.ambiente)}/download/${encodeURIComponent(params.tiqueteSolicitacao)}`,
-      { method: 'GET', headers: { Authorization: `Bearer ${params.token}`, Accept: 'application/json' } }
+      { method: 'GET', headers: { Authorization: `Bearer ${params.token}`, Accept: 'application/json' } },
+      'download'
     );
     const urlAssinada = this.readString(response.urlAssinada);
     if (!urlAssinada) {
-      throw this.providerError(response, 'A Receita Federal nao retornou a URL assinada do arquivo.');
+      throw this.providerError(response, 'A Receita Federal nao retornou a URL assinada do arquivo.', undefined, 'download');
     }
 
     return {
@@ -108,38 +111,38 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
     try {
       parsedUrl = new URL(urlAssinada);
     } catch {
-      throw new ApuracaoCBSError('A Receita Federal retornou uma URL de download invalida.', 'URL_DOWNLOAD_INVALIDA');
+      throw new ApuracaoCBSError('Download do resultado: a Receita Federal retornou uma URL de download invalida.', 'URL_DOWNLOAD_INVALIDA', undefined, 'download');
     }
     if (parsedUrl.protocol !== 'https:' || !this.isAwsHost(parsedUrl.hostname)) {
-      throw new ApuracaoCBSError('A URL assinada de download nao pertence ao storage HTTPS esperado.', 'URL_DOWNLOAD_INVALIDA');
+      throw new ApuracaoCBSError('Download do resultado: a URL assinada de download nao pertence ao storage HTTPS esperado.', 'URL_DOWNLOAD_INVALIDA', undefined, 'download');
     }
 
     let response: Response;
     try {
       response = await fetch(parsedUrl, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(this.timeoutMs) });
     } catch (error) {
-      throw new ApuracaoCBSError(this.toSafeMessage(error), 'DOWNLOAD_INDISPONIVEL');
+      throw new ApuracaoCBSError(`Download do resultado: ${this.toSafeMessage(error)}`, 'DOWNLOAD_INDISPONIVEL', undefined, 'download');
     }
     if (!response.ok) {
-      throw new ApuracaoCBSError(`Falha ao baixar o arquivo de apuracao (HTTP ${response.status}).`, 'DOWNLOAD_FALHOU', response.status);
+      throw new ApuracaoCBSError(`Download do resultado: falha ao baixar o arquivo de apuracao (HTTP ${response.status}).`, 'DOWNLOAD_FALHOU', response.status, 'download');
     }
     const bytes = Buffer.from(await response.arrayBuffer());
     if (!bytes.length) {
-      throw new ApuracaoCBSError('O arquivo de apuracao recebido esta vazio.', 'ARQUIVO_VAZIO');
+      throw new ApuracaoCBSError('Download do resultado: o arquivo de apuracao recebido esta vazio.', 'ARQUIVO_VAZIO', undefined, 'download');
     }
     return bytes;
   }
 
-  limparToken(configuracaoId: string): void {
-    this.tokenCache.delete(configuracaoId);
+  limparToken(credentialFingerprint: string): void {
+    this.tokenCache.delete(credentialFingerprint);
   }
 
-  private async fetchJson(url: string, init: RequestInit): Promise<Record<string, unknown>> {
+  private async fetchJson(url: string, init: RequestInit, etapa: ApuracaoCBSEtapa): Promise<Record<string, unknown>> {
     let response: Response;
     try {
       response = await fetch(url, { ...init, signal: AbortSignal.timeout(this.timeoutMs) });
     } catch (error) {
-      throw new ApuracaoCBSError(this.toSafeMessage(error), 'SERVICO_INDISPONIVEL');
+      throw new ApuracaoCBSError(`${this.etapaLabel(etapa)}: ${this.toSafeMessage(error)}`, 'SERVICO_INDISPONIVEL', undefined, etapa);
     }
     const text = await response.text();
     let payload: Record<string, unknown> = {};
@@ -151,22 +154,37 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
         }
       } catch {
         if (response.ok) {
-          throw new ApuracaoCBSError('A Receita Federal retornou uma resposta JSON invalida.', 'RESPOSTA_INVALIDA', response.status);
+          throw new ApuracaoCBSError(`${this.etapaLabel(etapa)}: a Receita Federal retornou uma resposta JSON invalida.`, 'RESPOSTA_INVALIDA', response.status, etapa);
         }
       }
     }
     if (!response.ok) {
-      throw this.providerError(payload, `A Receita Federal respondeu com HTTP ${response.status}.`, response.status);
+      throw this.providerError(payload, `A Receita Federal respondeu com HTTP ${response.status}.`, response.status, etapa);
     }
     return payload;
   }
 
-  private providerError(payload: Record<string, unknown>, fallback: string, httpStatus?: number): ApuracaoCBSError {
+  private providerError(payload: Record<string, unknown>, fallback: string, httpStatus: number | undefined, etapa: ApuracaoCBSEtapa): ApuracaoCBSError {
+    const codigo = this.readString(payload.codigoErro) ?? this.readString(payload.error) ?? 'ERRO_RECEITA_FEDERAL';
+    const mensagem = this.readString(payload.mensagemErro)
+      ?? this.readString(payload.error_description)
+      ?? this.readString(payload.message)
+      ?? fallback;
     return new ApuracaoCBSError(
-      this.readString(payload.mensagemErro)?.slice(0, 500) ?? fallback,
-      this.readString(payload.codigoErro)?.slice(0, 100) ?? 'ERRO_RECEITA_FEDERAL',
-      httpStatus
+      `${this.etapaLabel(etapa)}: ${mensagem}${httpStatus ? ` (HTTP ${httpStatus})` : ''}`.slice(0, 500),
+      codigo.slice(0, 100),
+      httpStatus,
+      etapa
     );
+  }
+
+  private etapaLabel(etapa: ApuracaoCBSEtapa): string {
+    return ({
+      autenticacao: 'Autenticacao do token',
+      solicitacao: 'Abertura da consulta',
+      status: 'Consulta do status',
+      download: 'Obtencao da URL de download'
+    })[etapa];
   }
 
   private baseUrl(ambiente: ApuracaoCBSAmbiente): string {

@@ -15,7 +15,7 @@ describe('RealApuracaoCBSClient', () => {
     global.fetch = fetchMock as typeof fetch;
     const client = new RealApuracaoCBSClient();
 
-    const token = await client.obterToken({ configuracaoId: 'config-1', clientId: 'id-teste', clientSecret: 'secret-teste' });
+    const token = await client.obterToken({ credentialFingerprint: 'fingerprint-1', clientId: 'id-teste', clientSecret: 'secret-teste' });
     const result = await client.iniciarSolicitacao({ ambiente: 'producao_restrita', tipo: 'debitos', cnpjBase: '12345678', token });
 
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.receitafederal.gov.br/token');
@@ -25,6 +25,19 @@ describe('RealApuracaoCBSClient', () => {
     expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ Authorization: 'Bearer token-cbs' });
     expect(fetchMock.mock.calls[1][1]?.body).toBe(JSON.stringify({ urlRetorno: '' }));
     expect(result).toEqual({ tiqueteSolicitacao: 'ticket-1', tempoEstimadoSegundos: 15 });
+  });
+
+  it('identifica a etapa e preserva os detalhes devolvidos pela Receita em erros OAuth', async () => {
+    global.fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'invalid_client', error_description: 'Client authentication failed' }), { status: 400 })) as typeof fetch;
+    const client = new RealApuracaoCBSClient();
+
+    await expect(client.obterToken({ credentialFingerprint: 'fingerprint-erro', clientId: 'id-teste', clientSecret: 'secret-teste' }))
+      .rejects.toMatchObject({
+        codigo: 'invalid_client',
+        httpStatus: 400,
+        etapa: 'autenticacao',
+        message: 'Autenticacao do token: Client authentication failed (HTTP 400)'
+      });
   });
 
   it('baixa URL assinada sem encaminhar o token OAuth e bloqueia hosts fora de AWS', async () => {
