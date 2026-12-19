@@ -397,6 +397,7 @@ const state = {
   apuracaoAssistida: {
     configuracoes: [],
     lotes: [],
+    clienteIdConfigSelecionado: '',
     loteSelecionado: null,
     carregando: false,
     salvando: false,
@@ -1329,11 +1330,13 @@ function onDocumentClick(event) {
         return;
       }
       form.elements.namedItem('clienteId').value = configuracao.clienteId;
+      state.apuracaoAssistida.clienteIdConfigSelecionado = configuracao.clienteId;
       form.elements.namedItem('ambiente').value = configuracao.ambiente;
       form.elements.namedItem('ativo').checked = configuracao.ativo;
       form.elements.namedItem('clientId').value = '';
       form.elements.namedItem('clientSecret').value = '';
       form.dataset.dirty = 'true';
+      syncApuracaoCBSConfigCredentialRequirements(form);
       form.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
@@ -3148,6 +3151,10 @@ function onDocumentChange(event) {
 
   if (target.form?.id === 'apuracaoCBSConfigForm') {
     target.form.dataset.dirty = 'true';
+    if (target.name === 'clienteId') {
+      state.apuracaoAssistida.clienteIdConfigSelecionado = String(target.value || '');
+      syncApuracaoCBSConfigCredentialRequirements(target.form);
+    }
   }
 
   if (target instanceof HTMLInputElement && target.name === 'arquivo' && target.closest('#certificatesModalForm')) {
@@ -3787,6 +3794,7 @@ function render() {
       configFormAfterRender.querySelector('[name="clientId"]').value = preservedApuracaoConfig.clientId;
       configFormAfterRender.querySelector('[name="clientSecret"]').value = preservedApuracaoConfig.clientSecret;
       configFormAfterRender.dataset.dirty = 'true';
+      syncApuracaoCBSConfigCredentialRequirements(configFormAfterRender);
     }
   }
 
@@ -3886,11 +3894,44 @@ async function loadApuracaoAssistida(options = {}) {
   }
 }
 
+function syncApuracaoCBSConfigCredentialRequirements(form) {
+  if (!(form instanceof HTMLFormElement)) return;
+  const clienteId = String(form.querySelector('[name="clienteId"]')?.value || '').trim();
+  const configurada = state.apuracaoAssistida.configuracoes.some((item) => item.clienteId === clienteId);
+  const obrigatorias = !configurada;
+  const clientIdInput = form.querySelector('[name="clientId"]');
+  const clientSecretInput = form.querySelector('[name="clientSecret"]');
+  const hint = obrigatorias ? 'obrigatorio no primeiro cadastro' : 'em branco mantem o atual';
+
+  [clientIdInput, clientSecretInput].forEach((input) => {
+    if (input) {
+      input.required = obrigatorias;
+      input.setAttribute('aria-required', String(obrigatorias));
+    }
+  });
+  form.querySelectorAll('[data-apuracao-cbs-credential-hint]').forEach((node) => {
+    node.textContent = `(${hint})`;
+  });
+  const helper = form.querySelector('[data-apuracao-cbs-credential-help]');
+  if (helper) {
+    helper.textContent = obrigatorias
+      ? 'Para cadastrar uma empresa pela primeira vez, informe os dois valores da Receita Integra.'
+      : 'Ao editar, deixe os campos vazios para manter as credenciais atuais; informe os dois valores se quiser substitui-las.';
+  }
+}
+
 async function submitApuracaoCBSConfigForm(form) {
   const data = new FormData(form);
   const clienteId = String(data.get('clienteId') || '').trim();
   if (!clienteId) {
     pushToast('Selecione a empresa para configurar a CBS.', 'error');
+    return;
+  }
+  const configurada = state.apuracaoAssistida.configuracoes.some((item) => item.clienteId === clienteId);
+  const clientId = String(data.get('clientId') || '').trim();
+  const clientSecret = String(data.get('clientSecret') || '').trim();
+  if (!configurada && (!clientId || !clientSecret)) {
+    pushToast('No primeiro cadastro CBS, informe Client ID e Client Secret.', 'error');
     return;
   }
 
@@ -3902,8 +3943,8 @@ async function submitApuracaoCBSConfigForm(form) {
       body: {
         ambiente: String(data.get('ambiente') || 'producao_restrita'),
         ativo: data.get('ativo') === 'on',
-        clientId: String(data.get('clientId') || '').trim() || undefined,
-        clientSecret: String(data.get('clientSecret') || '') || undefined
+        clientId: clientId || undefined,
+        clientSecret: clientSecret || undefined
       }
     });
     const currentForm = document.getElementById('apuracaoCBSConfigForm');
@@ -8483,9 +8524,15 @@ function renderApuracaoAssistidaPage() {
   const feature = state.apuracaoAssistida;
   const configuracoes = Array.isArray(feature.configuracoes) ? feature.configuracoes : [];
   const ativas = configuracoes.filter((item) => item.ativo);
-  const empresasOptions = [...state.clients]
-    .sort((left, right) => String(left.razaoSocial || '').localeCompare(String(right.razaoSocial || ''), 'pt-BR'))
-    .map((client) => `<option value="${escapeHtml(client.id)}">${escapeHtml(client.razaoSocial)} — ${escapeHtml(formatCpfCnpj(client.cnpj))}</option>`)
+  const clientesOrdenados = [...state.clients]
+    .sort((left, right) => String(left.razaoSocial || '').localeCompare(String(right.razaoSocial || ''), 'pt-BR'));
+  if (!clientesOrdenados.some((client) => client.id === feature.clienteIdConfigSelecionado)) {
+    feature.clienteIdConfigSelecionado = clientesOrdenados[0]?.id || '';
+  }
+  const configuracaoSelecionada = configuracoes.find((item) => item.clienteId === feature.clienteIdConfigSelecionado);
+  const credenciaisObrigatorias = Boolean(feature.clienteIdConfigSelecionado) && !configuracaoSelecionada;
+  const empresasOptions = clientesOrdenados
+    .map((client) => `<option value="${escapeHtml(client.id)}"${client.id === feature.clienteIdConfigSelecionado ? ' selected' : ''}>${escapeHtml(client.razaoSocial)} — ${escapeHtml(formatCpfCnpj(client.cnpj))}</option>`)
     .join('');
   const configuracoesRows = configuracoes.map((item) => `
     <tr>
@@ -8575,14 +8622,15 @@ function renderApuracaoAssistidaPage() {
                 <option value="producao">Producao</option>
               </select>
             </label>
-            <label class="field">Client ID <span style="color:var(--text-secondary);">(em branco mantem o atual)</span>
-              <input name="clientId" autocomplete="off" />
+            <label class="field">Client ID <span data-apuracao-cbs-credential-hint style="color:var(--text-secondary);">${credenciaisObrigatorias ? '(obrigatorio no primeiro cadastro)' : '(em branco mantem o atual)'}</span>
+              <input name="clientId" autocomplete="off"${credenciaisObrigatorias ? ' required aria-required="true"' : ''} />
             </label>
-            <label class="field">Client Secret <span style="color:var(--text-secondary);">(em branco mantem o atual)</span>
-              <input name="clientSecret" type="password" autocomplete="new-password" />
+            <label class="field">Client Secret <span data-apuracao-cbs-credential-hint style="color:var(--text-secondary);">${credenciaisObrigatorias ? '(obrigatorio no primeiro cadastro)' : '(em branco mantem o atual)'}</span>
+              <input name="clientSecret" type="password" autocomplete="new-password"${credenciaisObrigatorias ? ' required aria-required="true"' : ''} />
             </label>
             <label style="display:flex; align-items:center; gap:8px; padding-top:24px;"><input name="ativo" type="checkbox" checked /> Habilitar consultas em lote</label>
           </div>
+          <p class="card-subtitle" data-apuracao-cbs-credential-help style="margin-top:10px;">${credenciaisObrigatorias ? 'Para cadastrar uma empresa pela primeira vez, informe os dois valores da Receita Integra.' : 'Ao editar, deixe os campos vazios para manter as credenciais atuais; informe os dois valores se quiser substitui-las.'}</p>
           <div class="table-actions" style="margin-top:16px;">
             <button class="btn primary" type="submit"${feature.salvando || !state.clients.length ? ' disabled' : ''}>${feature.salvando ? 'Salvando...' : 'Salvar configuracao'}</button>
           </div>
