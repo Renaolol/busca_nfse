@@ -357,6 +357,7 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
                   OR: [
                     { codigoErro: 'URL_DOWNLOAD_INVALIDA' },
                     { codigoErro: 'CONTRIBUINTE_DIVERGENTE' },
+                    { codigoErro: 'CNPJ_BASE_RETORNO_DIVERGENTE' },
                     { codigoErro: 'ERRO_RECEITA_FEDERAL', mensagemErro: { contains: 'HTTP 429' } }
                   ]
                 }
@@ -406,6 +407,7 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
         && Boolean(request.tiqueteSolicitacao)
         && (request.codigoErro === 'URL_DOWNLOAD_INVALIDA'
           || request.codigoErro === 'CONTRIBUINTE_DIVERGENTE'
+          || request.codigoErro === 'CNPJ_BASE_RETORNO_DIVERGENTE'
           || (request.codigoErro === 'ERRO_RECEITA_FEDERAL' && request.mensagemErro?.includes('HTTP 429')));
       if (request.status === 'erro' && !podeRetomarErroRecuperavel) {
         return;
@@ -540,12 +542,13 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
       const fileBytes = await this.cbsClient.baixarArquivo(signedDownload.urlAssinada);
       const storageKey = `apuracao-assistida/cbs/${request.configuracao.cnpjBase}/${id}.json`;
       const payload = this.parsePayload(fileBytes);
-      const retornoCnpjBase = this.normalizeCnpj(payload.ni);
+      const retornoNi = this.normalizeCnpj(payload.ni);
+      const retornoCnpjBase = retornoNi.length === 14 ? retornoNi.slice(0, 8) : retornoNi;
       if (retornoCnpjBase.length !== 8 || retornoCnpjBase !== request.configuracao.cnpjBase) {
         const retornoLabel = retornoCnpjBase || 'ausente ou invalido';
         throw new ApuracaoCBSError(
           `CNPJ base no retorno (${retornoLabel}) diverge do cadastrado (${request.configuracao.cnpjBase}).`,
-          'CNPJ_BASE_RETORNO_DIVERGENTE'
+          'CNPJ_BASE_RETORNO_DIVERGENTE_CONFIRMADO'
         );
       }
       if (this.toText(payload.tiqueteSolicitacao) !== request.tiqueteSolicitacao) {

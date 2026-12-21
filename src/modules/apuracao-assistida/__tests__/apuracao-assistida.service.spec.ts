@@ -206,7 +206,8 @@ describe('ApuracaoAssistidaService', () => {
       obterUrlDownload: jest.fn().mockResolvedValue({ urlAssinada: 'https://bucket.s3.amazonaws.com/file', urlAssinadaExpiraEm: null }),
       baixarArquivo: jest.fn().mockResolvedValue(Buffer.from(JSON.stringify({
         tiqueteSolicitacao: 'ticket-1',
-        ni: '12345678',
+        ni: '12345678000199',
+        niConsumidor: '12345678000199',
         geradoEm: '2026-12-18T12:00:00.000Z',
         apuracao: [{ pa: '12/2026', debitos: [{ cbs: { apurado: 12.5, saldoDevedor: 10.25 } }] }]
       })))
@@ -342,7 +343,7 @@ describe('ApuracaoAssistidaService', () => {
     prisma.apuracaoCBSSolicitacao.updateMany.mockImplementation((args) => {
       if (args.data.leaseId && args.data.leaseId !== null) currentLeaseId = args.data.leaseId;
       if (args.data.leaseId === null) currentLeaseId = null;
-      if (args.data.codigoErro === 'CNPJ_BASE_RETORNO_DIVERGENTE') failureData = args.data;
+      if (args.data.codigoErro === 'CNPJ_BASE_RETORNO_DIVERGENTE_CONFIRMADO') failureData = args.data;
       return Promise.resolve({ count: 1 });
     });
     service = new ApuracaoAssistidaService(
@@ -357,7 +358,7 @@ describe('ApuracaoAssistidaService', () => {
     expect(client.iniciarSolicitacao).not.toHaveBeenCalled();
     expect(client.consultarSituacao).toHaveBeenCalledWith({ ambiente: 'producao_restrita', tiqueteSolicitacao: 'ticket-legado', token: 'token-cbs' });
     expect(failureData).toMatchObject({
-      codigoErro: 'CNPJ_BASE_RETORNO_DIVERGENTE',
+      codigoErro: 'CNPJ_BASE_RETORNO_DIVERGENTE_CONFIRMADO',
       mensagemErro: 'CNPJ base no retorno (87654321) diverge do cadastrado (12345678).'
     });
   });
