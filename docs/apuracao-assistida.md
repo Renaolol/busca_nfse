@@ -2,7 +2,7 @@
 
 ## Escopo inicial
 
-A primeira entrega acompanha consultas em lote das empresas cadastradas no app para as APIs de debitos, creditos, pagamentos e recolhimentos da CBS. Cada resultado fica associado a empresa e ao lote que o originou. A tela apresenta status, periodos encontrados, totais resumidos e acesso ao JSON integral devolvido pela Receita Federal.
+A primeira entrega acompanha consultas em lote das empresas cadastradas no app para as APIs de debitos, creditos, pagamentos e recolhimentos da CBS. Cada resultado fica associado a empresa e ao lote que o originou. A tela apresenta status, uma tabela financeira consolidada por empresa e competencia, totais resumidos e acesso ao JSON integral devolvido pela Receita Federal. Pagamentos PCONT e recolhimentos RAD sao separados no resumo para evitar dupla contagem.
 
 IBS permanece fora do fluxo executavel enquanto o acesso ao piloto do CGIBS nao for validado. `APURACAO_IBS_ENABLED` fica desativada por padrao; habilitar a variavel nao cria acesso ao piloto nem substitui a implementacao e validacao do adapter IBS.
 

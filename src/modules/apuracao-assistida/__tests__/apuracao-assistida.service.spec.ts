@@ -362,4 +362,22 @@ describe('ApuracaoAssistidaService', () => {
       mensagemErro: 'CNPJ base no retorno (87654321) diverge do cadastrado (12345678).'
     });
   });
+
+  it('separa pagamentos PCONT de recolhimentos RAD no resumo por competencia', () => {
+    const summarize = (service as unknown as {
+      summarize: (tipo: 'pagamentos' | 'recolhimentos', payload: Record<string, unknown>) => { periodos: Array<{ pa: string; totalPago: number | null }> };
+    }).summarize.bind(service);
+    const payload = {
+      geradoEm: '2026-12-21T12:00:00.000Z',
+      apuracao: [{
+        pagamentos: [
+          { tipo: 1, composicao: [{ pa: '12/2026', total: 103 }] },
+          { tipo: 2, composicao: [{ pa: '12/2026', total: 81.75 }] }
+        ]
+      }]
+    };
+
+    expect(summarize('pagamentos', payload).periodos).toEqual([{ pa: '12/2026', quantidadeRegistros: 1, totalApurado: null, saldoDevedor: null, saldoCredor: null, totalPago: 81.75 }]);
+    expect(summarize('recolhimentos', payload).periodos).toEqual([{ pa: '12/2026', quantidadeRegistros: 1, totalApurado: null, saldoDevedor: null, saldoCredor: null, totalPago: 103 }]);
+  });
 });

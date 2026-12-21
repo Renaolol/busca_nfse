@@ -8792,6 +8792,23 @@ function renderApuracaoAssistidaPage() {
     </tr>
   `).join('');
   const lote = feature.loteSelecionado;
+  const loteSolicitacoes = Array.isArray(lote?.solicitacoes) ? lote.solicitacoes : [];
+  const resumoPorCompetencia = buildApuracaoCBSResumoPorCompetencia(loteSolicitacoes);
+  const resumoPorCompetenciaRows = resumoPorCompetencia.map((item) => `
+    <tr>
+      <td><strong>${escapeHtml(item.razaoSocial || 'Empresa')}</strong><small style="display:block;color:var(--text-secondary);">${escapeHtml(formatCpfCnpj(item.cnpj || ''))}</small></td>
+      <td><strong>${escapeHtml(item.pa)}</strong></td>
+      <td>${escapeHtml(formatApuracaoCBSResumoValor(item.debitosApurados))}</td>
+      <td>${escapeHtml(formatApuracaoCBSResumoValor(item.saldoDevedor))}</td>
+      <td>${escapeHtml(formatApuracaoCBSResumoValor(item.creditosApurados))}</td>
+      <td>${escapeHtml(formatApuracaoCBSResumoValor(item.saldoCredor))}</td>
+      <td>${escapeHtml(formatApuracaoCBSResumoValor(item.pagamentos))}</td>
+      <td>${escapeHtml(formatApuracaoCBSResumoValor(item.recolhimentosRad))}</td>
+    </tr>
+  `).join('');
+  const resumoVazio = loteSolicitacoes.length && loteSolicitacoes.every((item) => item.status === 'concluida')
+    ? 'As consultas foram concluídas, mas os arquivos não trouxeram registros por competência. Abra “JSON completo” para conferir o campo apuracao.'
+    : 'Os valores por competência aparecem quando as consultas concluírem e retornarem registros.';
   const solicitacoesRows = (lote?.solicitacoes || []).map((item) => {
     const periodos = Array.isArray(item.periodos) ? item.periodos : [];
     const periodoResumo = periodos.length
@@ -8929,6 +8946,16 @@ function renderApuracaoAssistidaPage() {
             ${statCard('alert', 'Pendentes', String(lote.pendentes || 0), 'aguardando ou processando', 'warning')}
             ${statCard('alert', 'Erros', String(lote.erros || 0), 'inclui limite diario ou expiracao', 'danger')}
           </div>
+          <div style="margin-top:18px;">
+            <h4 style="margin:0 0 6px;">Resumo mensal por competência</h4>
+            <p class="card-subtitle" style="margin:0 0 12px;">Valores retornados neste lote. A Receita entrega inclusões e atualizações; o resumo não recompõe sozinho todo o histórico do mês.</p>
+            <div class="table-wrapper">
+              <table class="data-table">
+                <thead><tr><th>Empresa</th><th>Competência</th><th>Débitos apurados</th><th>Saldo devedor</th><th>Créditos apurados</th><th>Saldo credor</th><th>Pagamentos (PCONT)</th><th>Recolhimentos (RAD)</th></tr></thead>
+                <tbody>${resumoPorCompetenciaRows || `<tr><td colspan="8" class="table-state">${escapeHtml(resumoVazio)}</td></tr>`}</tbody>
+              </table>
+            </div>
+          </div>
           <div class="table-wrapper" style="margin-top:14px;">
             <table class="data-table">
               <thead><tr><th>Empresa</th><th>Consulta</th><th>Status</th><th>Solicitada</th><th>Periodos</th><th>Resumo / mensagem</th><th>Resultado</th></tr></thead>
@@ -8947,6 +8974,58 @@ function mapApuracaoCSBAmbiente(value) {
 
 function mapApuracaoCBSTipo(value) {
   return ({ debitos: 'Debitos', creditos: 'Creditos', pagamentos: 'Pagamentos', recolhimentos: 'Recolhimentos (RAD)' })[value] || String(value || '-');
+}
+
+function buildApuracaoCBSResumoPorCompetencia(solicitacoes) {
+  const rows = new Map();
+  const add = (current, value) => {
+    if (value === null || value === undefined || value === '') return current;
+    const amount = Number(value);
+    return Number.isFinite(amount) ? (current ?? 0) + amount : current;
+  };
+  for (const solicitacao of Array.isArray(solicitacoes) ? solicitacoes : []) {
+    for (const periodo of Array.isArray(solicitacao?.periodos) ? solicitacao.periodos : []) {
+      const pa = String(periodo?.pa || '').trim();
+      if (!pa) continue;
+      const companyKey = solicitacao.clienteId || solicitacao.cnpj || solicitacao.razaoSocial || 'empresa';
+      const key = `${companyKey}:${pa}`;
+      const row = rows.get(key) || {
+        clienteId: companyKey,
+        razaoSocial: solicitacao.razaoSocial || 'Empresa',
+        cnpj: solicitacao.cnpj || '',
+        pa,
+        debitosApurados: null,
+        saldoDevedor: null,
+        creditosApurados: null,
+        saldoCredor: null,
+        pagamentos: null,
+        recolhimentosRad: null
+      };
+      if (solicitacao.tipo === 'debitos') {
+        row.debitosApurados = add(row.debitosApurados, periodo.totalApurado);
+        row.saldoDevedor = add(row.saldoDevedor, periodo.saldoDevedor);
+      } else if (solicitacao.tipo === 'creditos') {
+        row.creditosApurados = add(row.creditosApurados, periodo.totalApurado);
+        row.saldoCredor = add(row.saldoCredor, periodo.saldoCredor);
+      } else if (solicitacao.tipo === 'pagamentos') {
+        row.pagamentos = add(row.pagamentos, periodo.totalPago);
+      } else if (solicitacao.tipo === 'recolhimentos') {
+        row.recolhimentosRad = add(row.recolhimentosRad, periodo.totalPago);
+      }
+      rows.set(key, row);
+    }
+  }
+  return [...rows.values()].sort((left, right) => {
+    const sortKey = (value) => {
+      const match = /^(\d{1,2})\/(\d{4})$/.exec(value);
+      return match ? `${match[2]}-${match[1].padStart(2, '0')}` : `9999-${value}`;
+    };
+    return left.razaoSocial.localeCompare(right.razaoSocial) || sortKey(left.pa).localeCompare(sortKey(right.pa));
+  });
+}
+
+function formatApuracaoCBSResumoValor(value) {
+  return value === null || value === undefined ? '-' : formatCurrency(value);
 }
 
 function mapApuracaoCBSRequestStatus(value) {

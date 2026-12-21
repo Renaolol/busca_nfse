@@ -826,6 +826,13 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
       const payments = Array.isArray(entry.pagamentos) ? entry.pagamentos as unknown[] : [];
       for (const rawPayment of payments) {
         const payment = rawPayment && typeof rawPayment === 'object' && !Array.isArray(rawPayment) ? rawPayment as Record<string, unknown> : {};
+        const paymentType = this.readNumber(payment.tipo);
+        if (tipo === 'pagamentos' && paymentType !== 2) {
+          continue;
+        }
+        if (tipo === 'recolhimentos' && paymentType !== 1) {
+          continue;
+        }
         const composition = Array.isArray(payment.composicao) ? payment.composicao as unknown[] : [];
         for (const rawItem of composition) {
           const compositionItem = rawItem && typeof rawItem === 'object' && !Array.isArray(rawItem) ? rawItem as Record<string, unknown> : {};
