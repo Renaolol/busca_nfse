@@ -289,4 +289,76 @@ describe('ApuracaoAssistidaService', () => {
       periodos: [{ pa: '12/2026', totalApurado: 12.5, saldoDevedor: 10.25 }]
     });
   });
+
+  it('retoma ticket legado divergente e mostra as duas raizes de CNPJ para diagnostico', async () => {
+    const crypto = new CryptoService();
+    const config = {
+      id: 'config-1',
+      clienteId: 'cliente-1',
+      cnpjBase: '12345678',
+      clientIdCriptografado: crypto.encrypt('client-id'),
+      clientSecretCriptografado: crypto.encrypt('client-secret'),
+      credencialId: null,
+      credencial: null,
+      ambiente: 'producao_restrita',
+      ativo: true
+    };
+    const client = {
+      obterToken: jest.fn().mockResolvedValue('token-cbs'),
+      iniciarSolicitacao: jest.fn(),
+      consultarSituacao: jest.fn().mockResolvedValue({ situacao: 'CONCLUIDA' }),
+      obterUrlDownload: jest.fn().mockResolvedValue({ urlAssinada: 'https://bucket.s3.amazonaws.com/file', urlAssinadaExpiraEm: null }),
+      baixarArquivo: jest.fn().mockResolvedValue(Buffer.from(JSON.stringify({
+        tiqueteSolicitacao: 'ticket-legado',
+        ni: '87654321',
+        niConsumidor: '99999999000199',
+        apuracao: []
+      })))
+    };
+    const candidate = { id: 'sol-legada', status: 'erro', solicitadoEm: new Date() };
+    let currentLeaseId: string | null = null;
+    let failureData: Record<string, unknown> = {};
+    prisma.apuracaoCBSSolicitacao.findMany.mockImplementation((args) => {
+      if (args.where?.loteId) return Promise.resolve([{ status: 'erro' }]);
+      return Promise.resolve([{ ...candidate }]);
+    });
+    prisma.apuracaoCBSSolicitacao.findUnique.mockImplementation((args) => {
+      if (args.select) return Promise.resolve({ loteId: 'lote-1' });
+      return Promise.resolve({
+        ...candidate,
+        loteId: 'lote-1',
+        configuracaoId: 'config-1',
+        tipo: 'debitos',
+        codigoErro: 'CONTRIBUINTE_DIVERGENTE',
+        mensagemErro: 'O CNPJ base do arquivo de retorno diverge da configuracao.',
+        status: 'erro',
+        leaseId: currentLeaseId,
+        tiqueteSolicitacao: 'ticket-legado',
+        tentativasConsulta: 0,
+        enviadoEm: new Date(),
+        configuracao: config
+      });
+    });
+    prisma.apuracaoCBSSolicitacao.updateMany.mockImplementation((args) => {
+      if (args.data.leaseId && args.data.leaseId !== null) currentLeaseId = args.data.leaseId;
+      if (args.data.leaseId === null) currentLeaseId = null;
+      if (args.data.codigoErro === 'CNPJ_BASE_RETORNO_DIVERGENTE') failureData = args.data;
+      return Promise.resolve({ count: 1 });
+    });
+    service = new ApuracaoAssistidaService(
+      prisma as unknown as PrismaService,
+      crypto,
+      storage as unknown as LocalStorageService,
+      client as unknown as ApuracaoCBSClient
+    );
+
+    await service.processPending();
+
+    expect(client.iniciarSolicitacao).not.toHaveBeenCalled();
+    expect(client.consultarSituacao).toHaveBeenCalledWith({ ambiente: 'producao_restrita', tiqueteSolicitacao: 'ticket-legado', token: 'token-cbs' });
+    expect(failureData).toMatchObject({
+      codigoErro: 'CNPJ_BASE_RETORNO_DIVERGENTE',
+      mensagemErro: 'CNPJ base no retorno (87654321) diverge do cadastrado (12345678).'
+    });
+  });
 });

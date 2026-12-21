@@ -356,6 +356,7 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
                   tiqueteSolicitacao: { not: null },
                   OR: [
                     { codigoErro: 'URL_DOWNLOAD_INVALIDA' },
+                    { codigoErro: 'CONTRIBUINTE_DIVERGENTE' },
                     { codigoErro: 'ERRO_RECEITA_FEDERAL', mensagemErro: { contains: 'HTTP 429' } }
                   ]
                 }
@@ -404,6 +405,7 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
       const podeRetomarErroRecuperavel = request.status === 'erro'
         && Boolean(request.tiqueteSolicitacao)
         && (request.codigoErro === 'URL_DOWNLOAD_INVALIDA'
+          || request.codigoErro === 'CONTRIBUINTE_DIVERGENTE'
           || (request.codigoErro === 'ERRO_RECEITA_FEDERAL' && request.mensagemErro?.includes('HTTP 429')));
       if (request.status === 'erro' && !podeRetomarErroRecuperavel) {
         return;
@@ -540,7 +542,11 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
       const payload = this.parsePayload(fileBytes);
       const retornoCnpjBase = this.normalizeCnpj(payload.ni);
       if (retornoCnpjBase.length !== 8 || retornoCnpjBase !== request.configuracao.cnpjBase) {
-        throw new ApuracaoCBSError('O CNPJ base do arquivo de retorno diverge da configuracao.', 'CONTRIBUINTE_DIVERGENTE');
+        const retornoLabel = retornoCnpjBase || 'ausente ou invalido';
+        throw new ApuracaoCBSError(
+          `CNPJ base no retorno (${retornoLabel}) diverge do cadastrado (${request.configuracao.cnpjBase}).`,
+          'CNPJ_BASE_RETORNO_DIVERGENTE'
+        );
       }
       if (this.toText(payload.tiqueteSolicitacao) !== request.tiqueteSolicitacao) {
         throw new ApuracaoCBSError('O tiquete do arquivo de retorno diverge da solicitacao.', 'TIQUETE_DIVERGENTE');
