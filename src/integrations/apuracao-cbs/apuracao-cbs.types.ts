@@ -53,7 +53,8 @@ export class ApuracaoCBSError extends Error {
     message: string,
     readonly codigo: string,
     readonly httpStatus?: number,
-    readonly etapa?: ApuracaoCBSEtapa
+    readonly etapa?: ApuracaoCBSEtapa,
+    readonly retryAfterMs?: number
   ) {
     super(message);
     this.name = 'ApuracaoCBSError';

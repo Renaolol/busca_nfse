@@ -40,16 +40,30 @@ describe('RealApuracaoCBSClient', () => {
       });
   });
 
-  it('baixa URL assinada sem encaminhar o token OAuth e bloqueia hosts fora de AWS', async () => {
-    const fetchMock = jest.fn().mockResolvedValue(new Response('{"apuracao":[]}', { status: 200 }));
+  it('baixa URL assinada sem encaminhar o token OAuth e aceita storage AWS ou governamental', async () => {
+    const fetchMock = jest.fn().mockImplementation(() => Promise.resolve(new Response('{"apuracao":[]}', { status: 200 })));
     global.fetch = fetchMock as typeof fetch;
     const client = new RealApuracaoCBSClient();
 
     const result = await client.baixarArquivo('https://bucket.s3.us-east-1.amazonaws.com/resultado?signature=private');
+    const govResult = await client.baixarArquivo('https://storage.exemplo.gov.br/arquivo?signature=private');
 
     expect(result.toString('utf8')).toBe('{"apuracao":[]}');
+    expect(govResult.toString('utf8')).toBe('{"apuracao":[]}');
     expect(fetchMock.mock.calls[0][1]?.headers).toBeUndefined();
-    await expect(client.baixarArquivo('https://example.com/resultado')).rejects.toThrow('URL assinada de download');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[1][1]?.headers).toBeUndefined();
+    await expect(client.baixarArquivo('https://example.com/resultado')).rejects.toThrow('URL assinada usa um host HTTPS nao autorizado');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserva o Retry-After devolvido em um HTTP 429', async () => {
+    global.fetch = jest.fn().mockResolvedValue(new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+      status: 429,
+      headers: { 'Retry-After': '120' }
+    })) as typeof fetch;
+    const client = new RealApuracaoCBSClient();
+
+    await expect(client.consultarSituacao({ ambiente: 'producao_restrita', tiqueteSolicitacao: 'ticket-429', token: 'token-cbs' }))
+      .rejects.toMatchObject({ httpStatus: 429, etapa: 'status', retryAfterMs: 120_000 });
   });
 });

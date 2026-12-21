@@ -27,6 +27,8 @@ Em desenvolvimento, `APURACAO_CBS_CLIENT_MODE=mock` usa respostas locais de test
 
 O worker usa leases para que duas instancias nao processem a mesma solicitacao ao mesmo tempo. O limite local e de quatro chamadas de inicio por API, por credencial e por dia no fuso `America/Sao_Paulo`; respostas de quota esgotada ficam visiveis como erro no lote. A consulta remota e assincrona, entao iniciar um lote nao significa que os dados ja estao prontos.
 
+Respostas HTTP 429 durante consultas de status ou de download nao encerram imediatamente um ticket ja aceito: o worker agenda nova tentativa usando `Retry-After`, quando enviado, ou espera progressivamente entre cinco minutos e uma hora. Tickets que falharam antes desta retentativa ser adicionada tambem sao retomados quando o erro salvo identifica HTTP 429. URLs assinadas sao baixadas sem token ou headers extras e aceitas apenas por HTTPS em hosts `*.gov.br` ou AWS (`*.amazonaws.com`).
+
 ## API interna
 
 - `GET /apuracao-assistida/credenciais`: lista perfis compartilhados, sem dados secretos (usuarios `admin` e `comum`).

@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { CryptoService } from '../../shared/crypto.service';
 import { LocalStorageService } from '../../storage/storage.service';
-import { ApuracaoCBSClient } from '../../../integrations/apuracao-cbs/apuracao-cbs.types';
+import { ApuracaoCBSClient, ApuracaoCBSError } from '../../../integrations/apuracao-cbs/apuracao-cbs.types';
 import { ApuracaoAssistidaService } from '../apuracao-assistida.service';
 
 describe('ApuracaoAssistidaService', () => {
@@ -200,7 +200,9 @@ describe('ApuracaoAssistidaService', () => {
     const client = {
       obterToken: jest.fn().mockResolvedValue('token-cbs'),
       iniciarSolicitacao: jest.fn().mockResolvedValue({ tiqueteSolicitacao: 'ticket-1', tempoEstimadoSegundos: 30 }),
-      consultarSituacao: jest.fn().mockResolvedValue({ situacao: 'CONCLUIDA' }),
+      consultarSituacao: jest.fn()
+        .mockRejectedValueOnce(new ApuracaoCBSError('Consulta do status: API rate limit exceeded (HTTP 429)', 'ERRO_RECEITA_FEDERAL', 429, 'status'))
+        .mockResolvedValueOnce({ situacao: 'CONCLUIDA' }),
       obterUrlDownload: jest.fn().mockResolvedValue({ urlAssinada: 'https://bucket.s3.amazonaws.com/file', urlAssinadaExpiraEm: null }),
       baixarArquivo: jest.fn().mockResolvedValue(Buffer.from(JSON.stringify({
         tiqueteSolicitacao: 'ticket-1',
@@ -214,6 +216,7 @@ describe('ApuracaoAssistidaService', () => {
     let currentTicket: string | null = null;
     let currentLeaseId: string | null = null;
     let savedRequestData: Record<string, unknown> = {};
+    let retryRequestData: Record<string, unknown> = {};
     prisma.apuracaoCBSSolicitacao.findMany.mockImplementation((args) => {
       if (args.where?.loteId) return Promise.resolve([{ status: currentStatus }]);
       return Promise.resolve(currentStatus === 'concluida' ? [] : [{ ...candidate, status: currentStatus }]);
@@ -237,6 +240,8 @@ describe('ApuracaoAssistidaService', () => {
     prisma.apuracaoCBSSolicitacao.updateMany.mockImplementation((args) => {
       if (args.data.leaseId && args.data.leaseId !== null) currentLeaseId = args.data.leaseId;
       if (args.data.leaseId === null) currentLeaseId = null;
+      if (args.data.status) currentStatus = args.data.status;
+      if (args.data.codigoErro === 'RATE_LIMIT_RETRY') retryRequestData = args.data;
       return Promise.resolve({ count: 1 });
     });
     prisma.apuracaoCBSSolicitacao.update.mockImplementation((args) => {
@@ -270,6 +275,12 @@ describe('ApuracaoAssistidaService', () => {
     await service.processPending();
 
     expect(client.consultarSituacao).toHaveBeenCalledWith({ ambiente: 'producao_restrita', tiqueteSolicitacao: 'ticket-1', token: 'token-cbs' });
+    expect(currentStatus).toBe('processando');
+    expect(retryRequestData).toMatchObject({ status: 'processando', codigoErro: 'RATE_LIMIT_RETRY' });
+    expect(retryRequestData.proximaConsultaEm).toBeInstanceOf(Date);
+
+    await service.processPending();
+
     expect(storage.putObject).toHaveBeenCalledWith(expect.stringMatching(/12345678\/sol-1\.json$/), expect.any(Buffer));
     expect(currentStatus).toBe('concluida');
     expect(savedRequestData.resumo).toMatchObject({

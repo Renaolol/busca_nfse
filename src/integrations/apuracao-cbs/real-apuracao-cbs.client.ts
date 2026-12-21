@@ -113,8 +113,8 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
     } catch {
       throw new ApuracaoCBSError('Download do resultado: a Receita Federal retornou uma URL de download invalida.', 'URL_DOWNLOAD_INVALIDA', undefined, 'download');
     }
-    if (parsedUrl.protocol !== 'https:' || !this.isAwsHost(parsedUrl.hostname)) {
-      throw new ApuracaoCBSError('Download do resultado: a URL assinada de download nao pertence ao storage HTTPS esperado.', 'URL_DOWNLOAD_INVALIDA', undefined, 'download');
+    if (parsedUrl.protocol !== 'https:' || (!this.isAwsHost(parsedUrl.hostname) && !this.isGovBrHost(parsedUrl.hostname))) {
+      throw new ApuracaoCBSError('Download do resultado: a URL assinada usa um host HTTPS nao autorizado.', 'URL_DOWNLOAD_HOST_NAO_AUTORIZADO', undefined, 'download');
     }
 
     let response: Response;
@@ -159,12 +159,24 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
       }
     }
     if (!response.ok) {
-      throw this.providerError(payload, `A Receita Federal respondeu com HTTP ${response.status}.`, response.status, etapa);
+      throw this.providerError(
+        payload,
+        `A Receita Federal respondeu com HTTP ${response.status}.`,
+        response.status,
+        etapa,
+        this.retryAfterMs(response)
+      );
     }
     return payload;
   }
 
-  private providerError(payload: Record<string, unknown>, fallback: string, httpStatus: number | undefined, etapa: ApuracaoCBSEtapa): ApuracaoCBSError {
+  private providerError(
+    payload: Record<string, unknown>,
+    fallback: string,
+    httpStatus: number | undefined,
+    etapa: ApuracaoCBSEtapa,
+    retryAfterMs?: number
+  ): ApuracaoCBSError {
     const codigo = this.readString(payload.codigoErro) ?? this.readString(payload.error) ?? 'ERRO_RECEITA_FEDERAL';
     const mensagem = this.readString(payload.mensagemErro)
       ?? this.readString(payload.error_description)
@@ -174,8 +186,22 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
       `${this.etapaLabel(etapa)}: ${mensagem}${httpStatus ? ` (HTTP ${httpStatus})` : ''}`.slice(0, 500),
       codigo.slice(0, 100),
       httpStatus,
-      etapa
+      etapa,
+      retryAfterMs
     );
+  }
+
+  private retryAfterMs(response: Response): number | undefined {
+    const retryAfter = response.headers.get('retry-after')?.trim();
+    if (!retryAfter) {
+      return undefined;
+    }
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      return Math.round(seconds * 1000);
+    }
+    const retryAt = Date.parse(retryAfter);
+    return Number.isFinite(retryAt) ? Math.max(0, retryAt - Date.now()) : undefined;
   }
 
   private etapaLabel(etapa: ApuracaoCBSEtapa): string {
@@ -224,5 +250,10 @@ export class RealApuracaoCBSClient implements ApuracaoCBSClient {
   private isAwsHost(hostname: string): boolean {
     const normalized = hostname.toLowerCase();
     return normalized === 'amazonaws.com' || normalized.endsWith('.amazonaws.com');
+  }
+
+  private isGovBrHost(hostname: string): boolean {
+    const normalized = hostname.toLowerCase();
+    return normalized === 'gov.br' || normalized.endsWith('.gov.br');
   }
 }

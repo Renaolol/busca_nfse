@@ -347,7 +347,20 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
       const candidates = await this.prisma.apuracaoCBSSolicitacao.findMany({
         where: {
           AND: [
-            { OR: [{ status: 'aguardando' }, { status: 'processando', proximaConsultaEm: { lte: now } }] },
+            {
+              OR: [
+                { status: 'aguardando' },
+                { status: 'processando', proximaConsultaEm: { lte: now } },
+                {
+                  status: 'erro',
+                  tiqueteSolicitacao: { not: null },
+                  OR: [
+                    { codigoErro: 'URL_DOWNLOAD_INVALIDA' },
+                    { codigoErro: 'ERRO_RECEITA_FEDERAL', mensagemErro: { contains: 'HTTP 429' } }
+                  ]
+                }
+              ]
+            },
             { OR: [{ leaseAte: null }, { leaseAte: { lt: now } }] }
           ]
         },
@@ -378,12 +391,21 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async processSolicitacao(id: string, leaseId: string): Promise<void> {
+    let tentativasConsulta = 0;
     try {
       const request = await this.prisma.apuracaoCBSSolicitacao.findUnique({
         where: { id },
         include: { configuracao: { include: { credencial: true } } }
       });
       if (!request || request.leaseId !== leaseId) {
+        return;
+      }
+      tentativasConsulta = request.tentativasConsulta;
+      const podeRetomarErroRecuperavel = request.status === 'erro'
+        && Boolean(request.tiqueteSolicitacao)
+        && (request.codigoErro === 'URL_DOWNLOAD_INVALIDA'
+          || (request.codigoErro === 'ERRO_RECEITA_FEDERAL' && request.mensagemErro?.includes('HTTP 429')));
+      if (request.status === 'erro' && !podeRetomarErroRecuperavel) {
         return;
       }
 
@@ -443,7 +465,7 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
         return;
       }
 
-      if (request.status !== 'processando' || !request.tiqueteSolicitacao) {
+      if ((request.status !== 'processando' && !podeRetomarErroRecuperavel) || !request.tiqueteSolicitacao) {
         return;
       }
       if (request.enviadoEm && Date.now() - request.enviadoEm.getTime() > 4 * 60 * 60 * 1000) {
@@ -479,9 +501,13 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
         await this.prisma.apuracaoCBSSolicitacao.update({
           where: { id },
           data: {
+            status: 'processando',
             tentativasConsulta: attempts,
             ultimaConsultaEm: checkedAt,
-            proximaConsultaEm: new Date(Date.now() + Math.min(60_000 * Math.max(attempts, 1), 15 * 60_000))
+            proximaConsultaEm: new Date(Date.now() + Math.min(60_000 * Math.max(attempts, 1), 15 * 60_000)),
+            codigoErro: null,
+            mensagemErro: null,
+            concluidoEm: null
           }
         });
         return;
@@ -538,6 +564,26 @@ export class ApuracaoAssistidaService implements OnModuleInit, OnModuleDestroy {
       const code = this.safeErrorCode(error);
       const message = error instanceof ApuracaoCBSError ? error.message : 'Falha ao processar a solicitacao CBS.';
       this.logger.warn(`Solicitacao CBS ${id} falhou: ${code}`);
+      if (error instanceof ApuracaoCBSError && error.httpStatus === 429 && (error.etapa === 'status' || error.etapa === 'download')) {
+        const attempts = tentativasConsulta + 1;
+        const retryAfterMs = error.retryAfterMs
+          ?? Math.min(5 * 60_000 * (2 ** Math.min(tentativasConsulta, 4)), 60 * 60_000);
+        const retryDelayMs = Math.min(Math.max(retryAfterMs, 30_000), 4 * 60 * 60_000);
+        const retryAt = new Date(Date.now() + retryDelayMs);
+        await this.prisma.apuracaoCBSSolicitacao.updateMany({
+          where: { id, leaseId },
+          data: {
+            status: 'processando',
+            codigoErro: 'RATE_LIMIT_RETRY',
+            mensagemErro: `A Receita Federal limitou a consulta (HTTP 429). Nova tentativa agendada para ${retryAt.toLocaleString('pt-BR')}.`,
+            tentativasConsulta: attempts,
+            ultimaConsultaEm: new Date(),
+            proximaConsultaEm: retryAt,
+            concluidoEm: null
+          }
+        });
+        return;
+      }
       await this.prisma.apuracaoCBSSolicitacao.updateMany({
         where: { id, leaseId },
         data: {
